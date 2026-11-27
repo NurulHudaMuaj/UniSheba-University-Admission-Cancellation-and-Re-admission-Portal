@@ -87,6 +87,45 @@ const livePhotoAngles = [
     instruction: "Angle 3: Turn your head slightly to the right (Right angle)",
   },
 ];
+function defaultCancellationStatement({
+  name = "",
+  studentId = "",
+  session = "",
+  department = "",
+  faculty = "",
+} = {}) {
+  const valueOrPrompt = (value, prompt) => String(value || "").trim() || prompt;
+  const studentName = valueOrPrompt(name, "[Student Name]");
+  const studentIdValue = valueOrPrompt(studentId, "[Student ID]");
+  const sessionValue = valueOrPrompt(session, "[Session]");
+  const departmentValue = valueOrPrompt(department, "[Department Name]");
+  const facultyValue = valueOrPrompt(faculty, "[Faculty Name]");
+
+  return `To
+The Registrar
+Hajee Mohammad Danesh Science and Technology University, Dinajpur.
+
+Through: The Dean of the Respective Faculty, ${facultyValue}.
+
+Subject: Application for Admission Cancellation.
+
+Respected Sir,
+
+With due respect, I would like to state that I am ${studentName}, a student of the Department of ${departmentValue} at your university. My Student ID is ${studentIdValue}, and my academic session is ${sessionValue}.
+
+Due to personal and family reasons, it is no longer possible for me to continue my studies at the university. Therefore, I wish to cancel my admission to the university.
+
+I, therefore, kindly request you to consider my circumstances and grant your approval to take the necessary steps to cancel my admission in accordance with the university rules.
+
+Yours faithfully,
+
+${studentName}
+
+Student ID: ${studentIdValue}
+Department: ${departmentValue}
+Faculty: ${facultyValue}
+Date: ${new Date().toLocaleDateString("en-GB")}`;
+}
 function toUi(x, account) {
   const cancel =
     x.type === "CANCELLATION" || x.type === "Admission cancellation";
@@ -1625,7 +1664,16 @@ function Wizard({
       hall: account.hall || "",
       mobile: account.phone || "",
       email: account.email || "",
-      applicationText: "",
+      applicationText:
+        mode === "Admission cancellation"
+          ? defaultCancellationStatement({
+              name: account.name,
+              studentId: account.student_id,
+              session: account.active_session,
+              department: account.department,
+              faculty: account.faculty,
+            })
+          : "",
       guardianText: "",
     }),
     [files, SetFiles] = useState({});
@@ -1754,6 +1802,14 @@ function Wizard({
                   }
                   onClick={() => {
                     setMode(x);
+                    F((previous) => ({
+                      ...previous,
+                      applicationText:
+                        x === "Admission cancellation"
+                          ? previous.applicationText ||
+                            defaultCancellationStatement(previous)
+                          : "",
+                    }));
                     setReason(
                       x === "Re-admission"
                         ? "Financial hardship"
