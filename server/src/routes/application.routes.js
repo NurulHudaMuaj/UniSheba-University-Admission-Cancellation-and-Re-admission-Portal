@@ -9,7 +9,7 @@ router.get('/api/applications/my', authRequired, roles('STUDENT'), controller.ap
 router.get('/api/applications/:appId', authRequired, controller.api_applications_appid_9);
 router.get('/api/applications/:appId/student-photo', authRequired, controller.api_applications_appid_student_photo_42);
 router.get('/api/applications/:appId/payment-receipt.pdf', authRequired, controller.api_applications_appid_payment_receipt_43);
-router.get('/api/applications/:appId/application.pdf', authRequired, roles('STUDENT','SUPER_ADMIN','ACADEMY','DEAN'), controller.api_applications_appid_application_pdf_10);
+router.get('/api/applications/:appId/application.pdf', authRequired, roles('STUDENT','SUPER_ADMIN','ACADEMY','DEAN','REGISTRAR'), controller.api_applications_appid_application_pdf_10);
 router.patch('/api/applications/:appId', authRequired, roles('STUDENT'), controller.api_applications_appid_11);
 router.post('/api/applications/:appId/documents', authRequired, roles('STUDENT'), upload.single('file'), controller.api_applications_appid_documents_12);
 router.get('/api/documents/:id/download', authRequired, controller.api_documents_id_download_13);

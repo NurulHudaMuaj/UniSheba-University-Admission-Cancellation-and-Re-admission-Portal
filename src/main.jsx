@@ -1116,6 +1116,12 @@ function Detail({
   const showPaymentCompleted = a.type === "Admission cancellation"
     && a.paymentCompleted === true
     && ["Hall Officer", "Library Officer", "Registrar"].includes(role);
+  const cancellationPdfVisible = a.type === "Admission cancellation"
+    && ((role === "Dean Officer" && a.currentStepKey === "DEAN")
+      || (role === "Registrar" && a.currentStepKey === "REGISTRAR"));
+  const existingReadmissionPdfVisible = a.type !== "Admission cancellation"
+    && ["Dean Officer", "Academy Officer"].includes(role);
+  const canViewOfficerApplicationPdf = cancellationPdfVisible || existingReadmissionPdfVisible;
   return (
     <>
       <button className="back" onClick={onBack}>
@@ -1169,10 +1175,10 @@ function Detail({
                 <b>IMPORTANT: Your Admission Cancellation application has been approved by the Registrar. Please collect your required documents from the Academic Section in person. Your application will remain pending until the Academic Section confirms that you have collected your documents.</b>
               </section>
             )}
-          {(a.documents?.length > 0 || role === "Dean Officer") && (
+          {(a.documents?.length > 0 || canViewOfficerApplicationPdf) && (
             <section className="panel document-panel">
               <h2>Uploaded documents</h2>
-              {role === "Dean Officer" && (
+              {canViewOfficerApplicationPdf && (
                 <a
                   href={
                     "/api/applications/" +
@@ -1253,7 +1259,7 @@ function Detail({
                 </label>
               ))}
               <p>Confirm that the student has physically collected all required documents from the Academic Section. This records your account and the confirmation time, then forwards the existing cancellation workflow to IT Cell.</p>
-              <a className="btn secondary full" href={"/api/applications/" + encodeURIComponent(a.id) + "/application.pdf"}><Download size={14} /> Download official application PDF</a>
+              {a.type !== "Admission cancellation" && <a className="btn secondary full" href={"/api/applications/" + encodeURIComponent(a.id) + "/application.pdf"}><Download size={14} /> Download official application PDF</a>}
               <button
                 className="btn primary full"
                 disabled={(a.checklist || []).some((x) => !x.returned)}

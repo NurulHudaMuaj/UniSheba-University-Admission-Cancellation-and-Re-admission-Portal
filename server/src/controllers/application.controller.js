@@ -327,6 +327,17 @@ export const api_applications_appid_payment_receipt_43 = async (req, res) => {
 export const api_applications_appid_application_pdf_10 = async (req, res) => {
   const item = await ownedApplication(req, req.params.appId);
   if (!item) return res.status(404).json({ error: "Application not found." });
+  if (
+    item.type === "CANCELLATION" &&
+    !(
+      req.user.role === "STUDENT" ||
+      req.user.role === "SUPER_ADMIN" ||
+      (req.user.role === "DEAN" && item.current_step === "DEAN") ||
+      (req.user.role === "REGISTRAR" && item.current_step === "REGISTRAR")
+    )
+  ) {
+    return res.status(403).json({ error: "Application PDF is not available at this workflow step." });
+  }
   if (item.type === "CANCELLATION") {
     const pdf = new PDFDocument({ size: "A4", margin: 48 });
     res.setHeader("Content-Type", "application/pdf");
