@@ -1169,10 +1169,26 @@ function Detail({
                 <b>IMPORTANT: Your Admission Cancellation application has been approved by the Registrar. Please collect your required documents from the Academic Section in person. Your application will remain pending until the Academic Section confirms that you have collected your documents.</b>
               </section>
             )}
-          {a.documents?.length > 0 && (
+          {(a.documents?.length > 0 || role === "Dean Officer") && (
             <section className="panel document-panel">
               <h2>Uploaded documents</h2>
-              {a.documents.map((d) => (
+              {role === "Dean Officer" && (
+                <a
+                  href={
+                    "/api/applications/" +
+                    encodeURIComponent(a.id) +
+                    "/application.pdf"
+                  }
+                >
+                  <FileText size={15} />
+                  <span>
+                    <b>Application PDF</b>
+                    <small>{a.id}-application.pdf</small>
+                  </span>
+                  <Download size={14} />
+                </a>
+              )}
+              {(a.documents || []).map((d) => (
                 <a key={d.id} href={"/api/documents/" + d.id + "/download"}>
                   <FileText size={15} />
                   <span>
