@@ -327,6 +327,20 @@ export const api_applications_appid_payment_receipt_43 = async (req, res) => {
 export const api_applications_appid_application_pdf_10 = async (req, res) => {
   const item = await ownedApplication(req, req.params.appId);
   if (!item) return res.status(404).json({ error: "Application not found." });
+  if (item.type === "CANCELLATION") {
+    const pdf = new PDFDocument({ size: "A4", margin: 48 });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="' + item.app_id + '-application.pdf"',
+    );
+    pdf.pipe(res);
+    pdf.fontSize(11).fillColor("#172c29").text(item.application_text || "", {
+      lineGap: 2,
+    });
+    pdf.end();
+    return;
+  }
   const student = (
     await query(
       "SELECT name,roll_no,student_id,student_uuid,email,phone,active_session,faculty,department,hall,photo_path FROM account_profiles WHERE id=?",
@@ -353,9 +367,7 @@ export const api_applications_appid_application_pdf_10 = async (req, res) => {
     .fontSize(15)
     .fillColor("#18352f")
     .text(
-      item.type === "CANCELLATION"
-        ? "Admission Cancellation Application"
-        : "Re-admission Application",
+      "Re-admission Application",
       { align: "center" },
     );
   pdf
@@ -395,17 +407,6 @@ export const api_applications_appid_application_pdf_10 = async (req, res) => {
         "\nGuardian statement\n" +
           (item.guardian_text || "No guardian statement supplied."),
       );
-  if (item.type === "CANCELLATION") {
-    const payment = (await query("SELECT transaction_ref,status,amount FROM payments WHERE application_id=? AND status='VERIFIED' ORDER BY id DESC LIMIT 1", [item.id]))[0];
-    const approvals = await query("SELECT ws.title,ws.status,ws.acted_at,u.name officer_name FROM workflow_steps ws LEFT JOIN account_profiles u ON u.id=ws.acted_by WHERE ws.application_id=? ORDER BY ws.position_no,ws.id", [item.id]);
-    pdf.moveDown().fontSize(12).fillColor("#174d42").text("Identity and approval record");
-    pdf.fontSize(10).fillColor("#172c29").text(`Student ID: ${student.student_id || item.student_id_card || "—"}\nUnique UUID: ${student.student_uuid || "—"}\nFather: ${item.father_name || "—"}\nMother: ${item.mother_name || "—"}\nBase fee: BDT ${item.base_fee}\nHall fee: BDT ${item.hall_fee}\nLibrary fee: BDT ${item.library_fee}\nTotal fee: BDT ${item.fee_amount}\nPayment: ${payment ? `${payment.status} · ${payment.transaction_ref} · BDT ${payment.amount}` : "Not paid"}`);
-    pdf.moveDown().fontSize(12).fillColor("#174d42").text("Approval history");
-    for (const approval of approvals) pdf.fontSize(10).fillColor("#172c29").text(`${approval.title}: ${approval.status}${approval.officer_name ? ` · ${approval.officer_name}` : ""}${approval.acted_at ? ` · ${approval.acted_at}` : ""}`);
-    const faceDocs=docs.filter(d=>d.category.startsWith("Live Verification")&&d.mime_type.startsWith("image/"));
-    for(const photo of faceDocs){try{pdf.moveDown(0.5).fontSize(10).text(photo.category);pdf.image(path.join(uploadDir,path.basename(photo.stored_name)),{fit:[180,120]});}catch{}}
-    if(student.photo_path){try{pdf.moveDown(0.5).fontSize(10).text("Student photograph");pdf.image(path.join(uploadDir,path.basename(student.photo_path)),{fit:[100,100]});}catch{}}
-  }
   pdf.moveDown().fontSize(12).text("Supporting documents");
   if (docs.length)
     for (const d of docs)
