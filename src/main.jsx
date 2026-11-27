@@ -1207,7 +1207,7 @@ function Detail({
     && ((role === "Dean Officer" && a.currentStepKey === "DEAN")
       || (role === "Registrar" && a.currentStepKey === "REGISTRAR"));
   const existingReadmissionPdfVisible = a.type !== "Admission cancellation"
-    && ["Dean Officer", "Academy Officer"].includes(role);
+    && role === "Dean Officer";
   const canViewOfficerApplicationPdf = cancellationPdfVisible || existingReadmissionPdfVisible;
   return (
     <>
@@ -1275,8 +1275,24 @@ function Detail({
                 >
                   <FileText size={15} />
                   <span>
-                    <b>Application PDF</b>
-                    <small>{a.id}-application.pdf</small>
+                    <b>{a.type === "Re-admission" ? "Application.pdf" : "Application PDF"}</b>
+                    <small>{a.type === "Re-admission" ? "Application.pdf" : `${a.id}-application.pdf`}</small>
+                  </span>
+                  <Download size={14} />
+                </a>
+              )}
+              {role === "Dean Officer" && a.type === "Re-admission" && a.guardian_text?.trim() && (
+                <a
+                  href={
+                    "/api/applications/" +
+                    encodeURIComponent(a.id) +
+                    "/guardian-application.pdf"
+                  }
+                >
+                  <FileText size={15} />
+                  <span>
+                    <b>Guardian Application.pdf</b>
+                    <small>Guardian Application.pdf</small>
                   </span>
                   <Download size={14} />
                 </a>
