@@ -109,6 +109,9 @@ export const api_officer_applications_appid_steps_stepkey_reject_17 = async (req
     const item = await ownedApplication(req, req.params.appId);
     if (!item) return res.status(404).json({ error: 'Application not found.' });
     const key = req.params.stepKey.toUpperCase();
+    if (item.type === 'CANCELLATION' && req.user.role !== 'DEAN') {
+      return res.status(403).json({ error: 'Only the Dean can reject an admission cancellation application.' });
+    }
     const step = (await query('SELECT * FROM workflow_steps WHERE application_id=? AND step_key=?', [item.id, key]))[0];
     if (!step || step.role_required !== req.user.role) return res.status(403).json({ error: 'This step is not assigned to you.' });
     if (key === 'IT') return res.status(403).json({ error: 'IT Cell cancellation tasks cannot be rejected.' });

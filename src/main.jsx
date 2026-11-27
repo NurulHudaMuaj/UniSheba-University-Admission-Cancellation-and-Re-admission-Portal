@@ -386,7 +386,9 @@ function App() {
         await openApp({ id: result.appId });
         notify(result.alreadyPaid
           ? "Application updated and resubmitted. Your verified payment was reused; it is now with the Dean."
-          : "Application updated and resubmitted. Complete the payment to send it to the Dean.");
+          : data.type === "Admission cancellation"
+            ? "Application updated and resubmitted to the Dean. Payment will be available after Dean approval."
+            : "Application updated and resubmitted. Complete the payment to send it to the Dean.");
         return;
       }
       const item = toUi(
@@ -452,9 +454,9 @@ function App() {
       notify(e.message);
     }
   };
-  const editRejectedReadmission = (application) => {
+  const editRejectedApplication = (application) => {
     setResubmissionApplication(application);
-    M("Re-admission");
+    M(application.type);
     N(application.reason);
     G(2);
     A(null);
@@ -743,7 +745,7 @@ function App() {
               onReject={reject}
               onPayment={payment}
               onChecklist={checklist}
-              onResubmit={editRejectedReadmission}
+              onResubmit={editRejectedApplication}
               notify={notify}
             />
           ) : page === "New application" ? (
@@ -1235,6 +1237,9 @@ function Detail({
   const showPaymentCompleted = a.type === "Admission cancellation"
     && a.paymentCompleted === true
     && ["Hall Officer", "Library Officer", "Registrar"].includes(role);
+  const canRequestChanges = a.type !== "Admission cancellation"
+    || role === "Dean Officer"
+    || (role === "Accounts Verifier" && a.currentStepKey === "PAYMENT");
   const cancellationPdfVisible = a.type === "Admission cancellation"
     && ((role === "Dean Officer" && a.currentStepKey === "DEAN")
       || (role === "Registrar" && a.currentStepKey === "REGISTRAR"));
@@ -1287,7 +1292,9 @@ function Detail({
               </div>
             ))}
           </section>
-          {role === "Student" && a.type === "Re-admission" && a.status === "Action required" && (
+          {role === "Student" &&
+            a.status === "Action required" &&
+            (a.type === "Re-admission" || (a.type === "Admission cancellation" && a.workflow?.some((step) => step.step_key === "DEAN" && step.status === "REJECTED"))) && (
             <section className="panel">
               <h2>Application returned for changes</h2>
               <p>Edit the information and statements, then resubmit this same application.</p>
@@ -1451,13 +1458,15 @@ function Detail({
               >
                 <Check /> Approve & continue
               </button>
-              <button
-                className="btn reject full"
-                disabled={clearancePaid}
-                onClick={() => onReject(a, remark)}
-              >
-                {clearancePaid ? "Clearance fee is paid" : "Request changes"}
-              </button>
+              {canRequestChanges && (
+                <button
+                  className="btn reject full"
+                  disabled={clearancePaid}
+                  onClick={() => onReject(a, remark)}
+                >
+                  {clearancePaid ? "Clearance fee is paid" : "Request changes"}
+                </button>
+              )}
             </section>
           )}
         
@@ -1900,6 +1909,14 @@ function Wizard({
   const retainedDocumentCategories = new Set(
     (existingApplication?.documents || []).map((document) => document.category),
   );
+  const retainedFaceDocuments = livePhotoAngles.map((angle) => ({
+    ...angle,
+    document: (existingApplication?.documents || []).find(
+      (document) => document.category === angle.category,
+    ),
+  }));
+  const hasRetainedFacePhotos =
+    !!existingApplication && retainedFaceDocuments.every((photo) => photo.document);
   const verifiedPaymentMatches =
     existingApplication?.paymentRecord?.status === "VERIFIED" &&
     Math.abs(
@@ -1910,7 +1927,9 @@ function Wizard({
     const missingDocuments = documentFields.some(
         (x) => !files[x] && !retainedDocumentCategories.has(x),
       ),
-      missingAngles = mode === "Admission cancellation" && livePhotoAngles.some((angle) => !facePhotos[angle.key]),
+      missingAngles = mode === "Admission cancellation" && livePhotoAngles.some(
+        (angle) => !facePhotos[angle.key] && !retainedDocumentCategories.has(angle.category),
+      ),
       missingStudentDetails = !form.name.trim() || !form.studentId.trim();
     if (stage === 2 && missingStudentDetails) {
       setFormError("Student name or Student ID is missing from your profile. Contact the administrator to update your student profile.");
@@ -2197,7 +2216,17 @@ function Wizard({
                   </small>
                 </span>
               </div>
-              {mode === "Admission cancellation" && <LivePhotoCapture photos={facePhotos} onChange={setFacePhotos} />}
+              {mode === "Admission cancellation" && (
+                hasRetainedFacePhotos ? (
+                  <div className="window">
+                    <ShieldCheck />
+                    <span>
+                      <b>Live verification photos retained</b>
+                      <small>{retainedFaceDocuments.map((photo) => photo.document.original_name).join(" · ")}</small>
+                    </span>
+                  </div>
+                ) : <LivePhotoCapture photos={facePhotos} onChange={setFacePhotos} />
+              )}
               {documentFields.map((x) => {
                 const retainedFile = (existingApplication?.documents || []).find(
                   (document) => document.category === x,
@@ -2245,9 +2274,11 @@ function Wizard({
                   </b>
                   <small>
                     {existingApplication
-                      ? verifiedPaymentMatches
-                        ? "Your existing verified payment will be reused. This application will return to the Dean without another payment."
-                        : "This application will return to the payment step before it goes back to the Dean."
+                      ? existingApplication.type === "Admission cancellation"
+                        ? "This application will return to the Dean. Payment will be available after Dean approval."
+                        : verifiedPaymentMatches
+                          ? "Your existing verified payment will be reused. This application will return to the Dean without another payment."
+                          : "This application will return to the payment step before it goes back to the Dean."
                       : mode === "Re-admission"
                         ? "Review your details. The application is submitted to Dean after bKash confirms the required payment."
                         : "Review your request before sending it to the Dean’s office."}

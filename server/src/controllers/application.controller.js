@@ -469,7 +469,7 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
   const parsed = schema({
     reason: z.string().trim().min(2).max(255),
     applicationText: z.string().trim().min(1).max(10000),
-    guardianText: z.string().trim().min(1).max(10000),
+    guardianText: z.string().trim().max(10000).optional(),
     session: z.string().max(32).optional(),
     faculty: z.string().max(120).optional(),
     department: z.string().max(120).optional(),
@@ -482,8 +482,19 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
   if (!parsed.success)
     return res.status(400).json({ error: parsed.error.issues[0].message });
   const d = parsed.data;
-  if (!readmissionReasons.includes(d.reason))
+  const item = (
+    await query("SELECT * FROM applications WHERE app_id=? AND student_id=?", [
+      req.params.appId,
+      req.user.sub,
+    ])
+  )[0];
+  if (!item || !["READMISSION", "CANCELLATION"].includes(item.type))
+    return res.status(404).json({ error: "Application not found." });
+  const allowedReasons = item.type === "CANCELLATION" ? cancellationReasons : readmissionReasons;
+  if (!allowedReasons.includes(d.reason))
     return res.status(400).json({ error: "Select a valid reason for this application type." });
+  if (item.type === "READMISSION" && !d.guardianText?.trim())
+    return res.status(400).json({ error: "Complete the guardian application statement before resubmitting." });
 
   const connection = await pool.getConnection();
   try {
@@ -493,20 +504,33 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
       [req.params.appId, req.user.sub],
     );
     const item = applications[0];
-    if (!item || item.type !== "READMISSION")
-      throw Object.assign(new Error("Readmission application not found."), { status: 404 });
-    if (!['REJECTED', 'PAYMENT_REJECTED'].includes(item.status))
-      throw Object.assign(new Error("Only a rejected readmission application can be resubmitted."), { status: 409 });
+    if (!item || !["READMISSION", "CANCELLATION"].includes(item.type))
+      throw Object.assign(new Error("Application not found."), { status: 404 });
+    const rejectedStatuses = item.type === "READMISSION"
+      ? ["REJECTED", "PAYMENT_REJECTED"]
+      : ["REJECTED"];
+    if (!rejectedStatuses.includes(item.status))
+      throw Object.assign(new Error("Only an eligible rejected application can be resubmitted."), { status: 409 });
+    if (item.type === "CANCELLATION") {
+      const [deanRejections] = await connection.execute(
+        "SELECT id FROM workflow_steps WHERE application_id=? AND step_key='DEAN' AND status='REJECTED' LIMIT 1",
+        [item.id],
+      );
+      if (!deanRejections.length)
+        throw Object.assign(new Error("Only a Dean-rejected cancellation application can be resubmitted."), { status: 409 });
+    }
 
     const amountDue = Number(item.fee_amount) > 0
       ? Number(item.fee_amount)
       : Number(item.base_fee || 3000);
-    const [verifiedPayments] = await connection.execute(
-      "SELECT amount,transaction_ref FROM payments WHERE application_id=? AND status='VERIFIED' AND ABS(amount-?)<0.01 ORDER BY id DESC LIMIT 1",
-      [item.id, amountDue],
-    );
+    const [verifiedPayments] = item.type === "READMISSION"
+      ? await connection.execute(
+          "SELECT amount,transaction_ref FROM payments WHERE application_id=? AND status='VERIFIED' AND ABS(amount-?)<0.01 ORDER BY id DESC LIMIT 1",
+          [item.id, amountDue],
+        )
+      : [[]];
     const verifiedPayment = verifiedPayments[0] || null;
-    const paymentReused = !!verifiedPayment;
+    const paymentReused = item.type === "READMISSION" && !!verifiedPayment;
     const [nextSteps] = await connection.execute(
       "SELECT step_key FROM workflow_steps WHERE application_id=? AND step_key<>'PAYMENT' ORDER BY position_no,id LIMIT 1",
       [item.id],
@@ -514,7 +538,7 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
     const reviewStep = nextSteps[0]?.step_key;
     if (!reviewStep)
       throw Object.assign(new Error("Readmission review step is missing."), { status: 409 });
-    const nextStep = paymentReused ? reviewStep : "PAYMENT";
+    const nextStep = item.type === "CANCELLATION" || paymentReused ? reviewStep : "PAYMENT";
     const nextStatus = statusFor(item.type, nextStep);
 
     await connection.execute(
@@ -525,7 +549,9 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
         d.motherName?.trim() || item.mother_name,
         d.reason,
         d.applicationText?.trim() ?? item.application_text,
-        d.guardianText?.trim() ?? item.guardian_text,
+        item.type === "CANCELLATION"
+          ? item.guardian_text
+          : d.guardianText?.trim() ?? item.guardian_text,
         d.session ?? item.session_name,
         d.faculty ?? item.faculty,
         d.department ?? item.department,
@@ -555,20 +581,23 @@ export const api_applications_appid_resubmit_45 = async (req, res) => {
       );
     } else {
       await connection.execute(
-        "UPDATE workflow_steps SET status='IN_PROGRESS' WHERE application_id=? AND step_key='PAYMENT'",
-        [item.id],
+        "UPDATE workflow_steps SET status='IN_PROGRESS' WHERE application_id=? AND step_key=?",
+        [item.id, nextStep],
       );
     }
     await connection.execute(
-      "INSERT INTO audit_logs(user_id,application_id,action,old_status,new_status,remark,ip_address) VALUES(?,?,'READMISSION_RESUBMITTED',?,?,?,?)",
+      "INSERT INTO audit_logs(user_id,application_id,action,old_status,new_status,remark,ip_address) VALUES(?,?,?,?,?,?,?)",
       [
         req.user.sub,
         item.id,
+        item.type === "CANCELLATION" ? "CANCELLATION_RESUBMITTED" : "READMISSION_RESUBMITTED",
         item.status,
         nextStatus,
         paymentReused
-          ? `Student edited and resubmitted the application; verified payment ${verifiedPayment.transaction_ref} reused.`
-          : "Student edited and resubmitted the application; payment is required.",
+        ? `Student edited and resubmitted the application; verified payment ${verifiedPayment.transaction_ref} reused.`
+          : item.type === "CANCELLATION"
+            ? "Student edited and resubmitted the Dean-rejected cancellation application."
+            : "Student edited and resubmitted the application; payment is required.",
         req.ip,
       ],
     );
