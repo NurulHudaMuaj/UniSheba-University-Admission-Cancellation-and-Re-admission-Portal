@@ -465,6 +465,131 @@ export const api_applications_appid_11 = async (req, res) => {
   );
   res.json({ ok: true });
 };
+export const api_applications_appid_resubmit_45 = async (req, res) => {
+  const parsed = schema({
+    reason: z.string().trim().min(2).max(255),
+    applicationText: z.string().trim().min(1).max(10000),
+    guardianText: z.string().trim().min(1).max(10000),
+    session: z.string().max(32).optional(),
+    faculty: z.string().max(120).optional(),
+    department: z.string().max(120).optional(),
+    hall: z.string().max(120).optional(),
+    phone: z.string().max(32).optional(),
+    studentId: z.string().trim().max(50).optional(),
+    fatherName: z.string().trim().max(120).optional(),
+    motherName: z.string().trim().max(120).optional(),
+  }).safeParse(req.body);
+  if (!parsed.success)
+    return res.status(400).json({ error: parsed.error.issues[0].message });
+  const d = parsed.data;
+  if (!readmissionReasons.includes(d.reason))
+    return res.status(400).json({ error: "Select a valid reason for this application type." });
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [applications] = await connection.execute(
+      "SELECT * FROM applications WHERE app_id=? AND student_id=? FOR UPDATE",
+      [req.params.appId, req.user.sub],
+    );
+    const item = applications[0];
+    if (!item || item.type !== "READMISSION")
+      throw Object.assign(new Error("Readmission application not found."), { status: 404 });
+    if (!['REJECTED', 'PAYMENT_REJECTED'].includes(item.status))
+      throw Object.assign(new Error("Only a rejected readmission application can be resubmitted."), { status: 409 });
+
+    const amountDue = Number(item.fee_amount) > 0
+      ? Number(item.fee_amount)
+      : Number(item.base_fee || 3000);
+    const [verifiedPayments] = await connection.execute(
+      "SELECT amount,transaction_ref FROM payments WHERE application_id=? AND status='VERIFIED' AND ABS(amount-?)<0.01 ORDER BY id DESC LIMIT 1",
+      [item.id, amountDue],
+    );
+    const verifiedPayment = verifiedPayments[0] || null;
+    const paymentReused = !!verifiedPayment;
+    const [nextSteps] = await connection.execute(
+      "SELECT step_key FROM workflow_steps WHERE application_id=? AND step_key<>'PAYMENT' ORDER BY position_no,id LIMIT 1",
+      [item.id],
+    );
+    const reviewStep = nextSteps[0]?.step_key;
+    if (!reviewStep)
+      throw Object.assign(new Error("Readmission review step is missing."), { status: 409 });
+    const nextStep = paymentReused ? reviewStep : "PAYMENT";
+    const nextStatus = statusFor(item.type, nextStep);
+
+    await connection.execute(
+      "UPDATE applications SET student_id_card=?,father_name=?,mother_name=?,reason=?,application_text=?,guardian_text=?,session_name=?,faculty=?,department=?,hall=?,phone=?,status=?,current_step=? WHERE id=?",
+      [
+        d.studentId?.trim() || item.student_id_card,
+        d.fatherName?.trim() || item.father_name,
+        d.motherName?.trim() || item.mother_name,
+        d.reason,
+        d.applicationText?.trim() ?? item.application_text,
+        d.guardianText?.trim() ?? item.guardian_text,
+        d.session ?? item.session_name,
+        d.faculty ?? item.faculty,
+        d.department ?? item.department,
+        d.hall ?? item.hall,
+        d.phone ?? item.phone,
+        nextStatus,
+        nextStep,
+        item.id,
+      ],
+    );
+    await connection.execute(
+      "UPDATE workflow_steps SET status='PENDING',acted_by=NULL,remark=NULL,acted_at=NULL WHERE application_id=?",
+      [item.id],
+    );
+    await connection.execute(
+      "UPDATE payments SET status='REJECTED',remark='Superseded when the application was resubmitted' WHERE application_id=? AND status='PENDING'",
+      [item.id],
+    );
+    if (paymentReused) {
+      await connection.execute(
+        "UPDATE workflow_steps SET status='APPROVED',remark='Existing verified payment reused',acted_at=NOW() WHERE application_id=? AND step_key='PAYMENT'",
+        [item.id],
+      );
+      await connection.execute(
+        "UPDATE workflow_steps SET status='IN_PROGRESS' WHERE application_id=? AND step_key=?",
+        [item.id, reviewStep],
+      );
+    } else {
+      await connection.execute(
+        "UPDATE workflow_steps SET status='IN_PROGRESS' WHERE application_id=? AND step_key='PAYMENT'",
+        [item.id],
+      );
+    }
+    await connection.execute(
+      "INSERT INTO audit_logs(user_id,application_id,action,old_status,new_status,remark,ip_address) VALUES(?,?,'READMISSION_RESUBMITTED',?,?,?,?)",
+      [
+        req.user.sub,
+        item.id,
+        item.status,
+        nextStatus,
+        paymentReused
+          ? `Student edited and resubmitted the application; verified payment ${verifiedPayment.transaction_ref} reused.`
+          : "Student edited and resubmitted the application; payment is required.",
+        req.ip,
+      ],
+    );
+    await connection.commit();
+    return res.json({
+      ok: true,
+      appId: item.app_id,
+      status: nextStatus,
+      currentStep: nextStep,
+      alreadyPaid: paymentReused,
+      amount: amountDue,
+    });
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : "Could not resubmit this application.",
+    });
+  } finally {
+    connection.release();
+  }
+};
 export const api_applications_appid_documents_12 = async (req, res) => {
   try {
     const item = await ownedApplication(req, req.params.appId);

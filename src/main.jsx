@@ -277,6 +277,7 @@ function App() {
     [apps, setApps] = useState([]),
     [page, S] = useState("Overview"),
     [active, A] = useState(null),
+    [resubmissionApplication, setResubmissionApplication] = useState(null),
     [toast, T] = useState(""),
     [query, Q] = useState(""),
     [stage, G] = useState(1),
@@ -315,26 +316,33 @@ function App() {
   }, [account]);
   const save = async (data) => {
     try {
-      const result = await api("/api/applications", {
-        method: "POST",
-        body: JSON.stringify({
-          type:
-            data.type === "Admission cancellation"
-              ? "CANCELLATION"
-              : "READMISSION",
-          reason: data.reason,
-          studentId: data.studentId || "",
-          fatherName: data.fatherName || account.father_name || "",
-          motherName: data.motherName || account.mother_name || "",
-          applicationText: data.applicationText || "",
-          guardianText: data.guardianText || "",
-          session: data.session || "",
-          faculty: data.faculty || account.faculty || "",
-          department: data.department || account.department || "",
-          hall: data.hall || account.hall || "",
-          phone: data.mobile || account.phone || "",
-        }),
-      });
+      const resubmissionId = data.resubmissionAppId;
+      const requestBody = {
+        type:
+          data.type === "Admission cancellation"
+            ? "CANCELLATION"
+            : "READMISSION",
+        reason: data.reason,
+        studentId: data.studentId || "",
+        fatherName: data.fatherName || account.father_name || "",
+        motherName: data.motherName || account.mother_name || "",
+        applicationText: data.applicationText || "",
+        guardianText: data.guardianText || "",
+        session: data.session || "",
+        faculty: data.faculty || account.faculty || "",
+        department: data.department || account.department || "",
+        hall: data.hall || account.hall || "",
+        phone: data.mobile || account.phone || "",
+      };
+      const result = await api(
+        resubmissionId
+          ? "/api/applications/" + encodeURIComponent(resubmissionId) + "/resubmit"
+          : "/api/applications",
+        {
+          method: resubmissionId ? "PATCH" : "POST",
+          body: JSON.stringify(requestBody),
+        },
+      );
       for (const [category, file] of Object.entries(data.files || {})) {
         if (file) {
           const form = new FormData();
@@ -371,6 +379,16 @@ function App() {
         hall: data.hall || account.hall,
         phone: data.mobile || account.phone,
       });
+      if (resubmissionId) {
+        setResubmissionApplication(null);
+        S("My applications");
+        await reloadApps();
+        await openApp({ id: result.appId });
+        notify(result.alreadyPaid
+          ? "Application updated and resubmitted. Your verified payment was reused; it is now with the Dean."
+          : "Application updated and resubmitted. Complete the payment to send it to the Dean.");
+        return;
+      }
       const item = toUi(
         {
           ...data,
@@ -433,6 +451,14 @@ function App() {
     } catch (e) {
       notify(e.message);
     }
+  };
+  const editRejectedReadmission = (application) => {
+    setResubmissionApplication(application);
+    M("Re-admission");
+    N(application.reason);
+    G(2);
+    A(null);
+    S("New application");
   };
   useEffect(() => {
     if (!account || !active?.id) return;
@@ -646,6 +672,7 @@ function App() {
               onClick={() => {
                 S(n);
                 A(null);
+                setResubmissionApplication(null);
                 if (window.innerWidth <= 680) U(false);
                 G(1);
               }}
@@ -716,6 +743,7 @@ function App() {
               onReject={reject}
               onPayment={payment}
               onChecklist={checklist}
+              onResubmit={editRejectedReadmission}
               notify={notify}
             />
           ) : page === "New application" ? (
@@ -727,7 +755,8 @@ function App() {
               setMode={M}
               reason={reason}
               setReason={N}
-              cancel={() => S("Overview")}
+              existingApplication={resubmissionApplication}
+              cancel={() => { setResubmissionApplication(null); S("Overview"); }}
               submit={save}
             />
           ) : page === "My profile" && account.role === "STUDENT" ? (
@@ -747,6 +776,7 @@ function App() {
               Q={Q}
               open={openApp}
               newApp={() => {
+                setResubmissionApplication(null);
                 S("New application");
                 G(1);
               }}
@@ -759,6 +789,7 @@ function App() {
               apps={apps}
               open={openApp}
               newApp={() => {
+                setResubmissionApplication(null);
                 S("New application");
                 G(1);
               }}
@@ -1161,6 +1192,7 @@ function Detail({
   onReject,
   onPayment,
   onChecklist,
+  onResubmit,
   notify,
 }) {
   const [remark, setRemark] = useState("");
@@ -1255,6 +1287,18 @@ function Detail({
               </div>
             ))}
           </section>
+          {role === "Student" && a.type === "Re-admission" && a.status === "Action required" && (
+            <section className="panel">
+              <h2>Application returned for changes</h2>
+              <p>Edit the information and statements, then resubmit this same application.</p>
+              {a.paymentRecord?.status === "VERIFIED" && (
+                <p>Your verified payment will be reused. You will not need to pay again.</p>
+              )}
+              <button className="btn primary full" onClick={() => onResubmit(a)}>
+                Edit application & resubmit
+              </button>
+            </section>
+          )}
           {role === "Student" && a.type === "Admission cancellation" &&
             a.workflow?.some((step) => step.step_key === "REGISTRAR" && step.status === "APPROVED") &&
             !a.documents_handed_over_at && (
@@ -1756,6 +1800,7 @@ function BkashPaymentModal({ a, amount, onClose, onComplete }) {
 }
 function Wizard({
   account,
+  existingApplication,
   stage,
   setStage,
   mode,
@@ -1778,19 +1823,20 @@ function Wizard({
       .catch(() => setWindowState({ isOpen: false, unavailable: true }));
   }, []);
   const [form, F] = useState({
-      name: account.name || "",
-      roll: account.roll || account.roll_no || "",
-      studentId: account.student_id || "",
-      fatherName: account.father_name || "",
-      motherName: account.mother_name || "",
-      session: account.active_session || "",
-      faculty: account.faculty || "",
-      department: account.department || "",
-      hall: account.hall || "",
-      mobile: account.phone || "",
-      email: account.email || "",
+      name: existingApplication?.student?.name || existingApplication?.name || account.name || "",
+      roll: existingApplication?.roll || account.roll || account.roll_no || "",
+      studentId: existingApplication?.student_id_card || existingApplication?.student?.student_id || account.student_id || "",
+      fatherName: existingApplication?.father_name || account.father_name || "",
+      motherName: existingApplication?.mother_name || account.mother_name || "",
+      session: existingApplication?.session_name || account.active_session || "",
+      faculty: existingApplication?.faculty || account.faculty || "",
+      department: existingApplication?.department || account.department || "",
+      hall: existingApplication?.hall || account.hall || "",
+      mobile: existingApplication?.phone || account.phone || "",
+      email: existingApplication?.student?.email || account.email || "",
       applicationText:
-        mode === "Admission cancellation"
+        existingApplication?.application_text ||
+        (mode === "Admission cancellation"
           ? defaultCancellationStatement({
               name: account.name,
               studentId: account.student_id,
@@ -1805,9 +1851,10 @@ function Wizard({
               department: account.department,
               faculty: account.faculty,
               reason,
-            }),
+            })),
       guardianText:
-        mode === "Re-admission"
+        existingApplication?.guardian_text ||
+        (mode === "Re-admission"
           ? defaultReadmissionGuardianStatement({
               name: account.name,
               studentId: account.student_id,
@@ -1817,7 +1864,7 @@ function Wizard({
               reason,
               guardianPhone: account.guardian_phone,
             })
-          : "",
+          : ""),
     }),
     [files, SetFiles] = useState({});
   let fields = [
@@ -1850,8 +1897,19 @@ function Wizard({
   const documentFields = mode === "Admission cancellation"
     ? ["Acknowledgement slip"]
     : ["Acknowledgement slip", ...reasonDocuments];
+  const retainedDocumentCategories = new Set(
+    (existingApplication?.documents || []).map((document) => document.category),
+  );
+  const verifiedPaymentMatches =
+    existingApplication?.paymentRecord?.status === "VERIFIED" &&
+    Math.abs(
+      Number(existingApplication.paymentRecord.amount) -
+        Number(existingApplication.fee_amount || existingApplication.base_fee || 3000),
+    ) < 0.01;
   function go() {
-    const missingDocuments = documentFields.some((x) => !files[x]),
+    const missingDocuments = documentFields.some(
+        (x) => !files[x] && !retainedDocumentCategories.has(x),
+      ),
       missingAngles = mode === "Admission cancellation" && livePhotoAngles.some((angle) => !facePhotos[angle.key]),
       missingStudentDetails = !form.name.trim() || !form.studentId.trim();
     if (stage === 2 && missingStudentDetails) {
@@ -1860,6 +1918,10 @@ function Wizard({
     }
     if (stage === 2 && mode === "Admission cancellation" && !form.applicationText.trim()) {
       setFormError("Add a detailed explanation for the cancellation request.");
+      return;
+    }
+    if (stage === 2 && mode === "Re-admission" && (!form.applicationText.trim() || !form.guardianText.trim())) {
+      setFormError("Complete both the student and guardian application statements.");
       return;
     }
     if (stage === 3 && (missingDocuments || missingAngles)) {
@@ -1894,6 +1956,7 @@ function Wizard({
       status: "In progress",
       step: 1,
       date: new Date().toLocaleDateString(),
+      resubmissionAppId: existingApplication?.id,
       ...form,
       reason,
       fee:
@@ -2033,16 +2096,31 @@ function Wizard({
               {fields.filter((k) => ["name", "studentId"].includes(k)).map((k) => (
                 <label key={k}>
                   {label[k]}
-                  <input value={form[k]} placeholder="Not provided in student profile" readOnly />
+                  <input
+                    value={form[k]}
+                    placeholder="Not provided in student profile"
+                    readOnly={!existingApplication || k === "name"}
+                    onChange={(e) => F({ ...form, [k]: e.target.value })}
+                  />
                 </label>
               ))}
               <label>
                 Father's name
-                <input value={form.fatherName} placeholder="Not provided in student profile" readOnly />
+                <input
+                  value={form.fatherName}
+                  placeholder="Not provided in student profile"
+                  readOnly={!existingApplication}
+                  onChange={(e) => F({ ...form, fatherName: e.target.value })}
+                />
               </label>
               <label>
                 Mother's name
-                <input value={form.motherName} placeholder="Not provided in student profile" readOnly />
+                <input
+                  value={form.motherName}
+                  placeholder="Not provided in student profile"
+                  readOnly={!existingApplication}
+                  onChange={(e) => F({ ...form, motherName: e.target.value })}
+                />
               </label>
               {(!form.fatherName || !form.motherName) && (
                 <div className="wizard-error wide">Parent name information is missing from the student profile. Any saved profile values will be used for this application.</div>
@@ -2120,25 +2198,36 @@ function Wizard({
                 </span>
               </div>
               {mode === "Admission cancellation" && <LivePhotoCapture photos={facePhotos} onChange={setFacePhotos} />}
-              {documentFields.map((x) => (
-                <div className="upload">
-                  <Upload />
-                  <span>
-                    <b>{x}</b>
-                    <small>PDF, JPG or PNG · Max 5 MB</small>
-                  </span>
-                  <label className="btn secondary file-choice">
-                    {files[x] ? "Added ✓" : "Choose file"}
-                    <input
-                      type="file"
-                      accept=".pdf,image/png,image/jpeg"
-                      onChange={(e) =>
-                        SetFiles({ ...files, [x]: e.target.files?.[0] })
-                      }
-                    />
-                  </label>
-                </div>
-              ))}
+              {documentFields.map((x) => {
+                const retainedFile = (existingApplication?.documents || []).find(
+                  (document) => document.category === x,
+                );
+                return (
+                  <div className="upload" key={x}>
+                    <Upload />
+                    <span>
+                      <b>{x}</b>
+                      <small>
+                        {retainedFile
+                          ? `Already submitted: ${retainedFile.original_name}`
+                          : "PDF, JPG or PNG · Max 5 MB"}
+                      </small>
+                    </span>
+                    {!retainedFile && (
+                      <label className="btn secondary file-choice">
+                        {files[x] ? "Added ✓" : "Choose file"}
+                        <input
+                          type="file"
+                          accept=".pdf,image/png,image/jpeg"
+                          onChange={(e) =>
+                            SetFiles({ ...files, [x]: e.target.files?.[0] })
+                          }
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           {stage === 4 && (
@@ -2147,9 +2236,21 @@ function Wizard({
               <div className="window">
                 <CheckCircle2 />
                 <span>
-                  <b>{mode === "Re-admission" ? "Ready to save and pay" : "Ready to submit"}</b>
+                  <b>
+                    {existingApplication
+                      ? "Ready to resubmit"
+                      : mode === "Re-admission"
+                        ? "Ready to save and pay"
+                        : "Ready to submit"}
+                  </b>
                   <small>
-                    {mode === "Re-admission" ? "Review your details. The application is submitted to Dean after bKash confirms the required payment." : "Review your request before sending it to the Dean’s office."}
+                    {existingApplication
+                      ? verifiedPaymentMatches
+                        ? "Your existing verified payment will be reused. This application will return to the Dean without another payment."
+                        : "This application will return to the payment step before it goes back to the Dean."
+                      : mode === "Re-admission"
+                        ? "Review your details. The application is submitted to Dean after bKash confirms the required payment."
+                        : "Review your request before sending it to the Dean’s office."}
                   </small>
                 </span>
               </div>
@@ -2187,7 +2288,11 @@ function Wizard({
             </button>
             <button className="btn primary" onClick={go}>
               {stage === 4 ? (
-                mode === "Re-admission" ? "Save and continue to payment" : "Submit application"
+                existingApplication
+                  ? "Resubmit application"
+                  : mode === "Re-admission"
+                    ? "Save and continue to payment"
+                    : "Submit application"
               ) : (
                 <>
                   Continue <ArrowRight />
