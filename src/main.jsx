@@ -126,6 +126,93 @@ Department: ${departmentValue}
 Faculty: ${facultyValue}
 Date: ${new Date().toLocaleDateString("en-GB")}`;
 }
+function defaultReadmissionStatement({
+  name = "",
+  studentId = "",
+  session = "",
+  department = "",
+  faculty = "",
+  reason = "",
+} = {}) {
+  const valueOrPrompt = (value, prompt) => String(value || "").trim() || prompt;
+  const studentName = valueOrPrompt(name, "[Student Name]");
+  const studentIdValue = valueOrPrompt(studentId, "[Student ID]");
+  const sessionValue = valueOrPrompt(session, "[Session]");
+  const departmentValue = valueOrPrompt(department, "[Department Name]");
+  const facultyValue = valueOrPrompt(faculty, "[Faculty Name]");
+  const reasonValue = valueOrPrompt(reason, "[Student's Readmission Reason]");
+
+  return `To
+The Dean
+${facultyValue}
+Hajee Mohammad Danesh Science and Technology University, Dinajpur.
+
+Subject: Application for Readmission.
+
+Respected Sir,
+
+With due respect, I would like to state that I am ${studentName}, a student of the Department of ${departmentValue} at your university. My Student ID is ${studentIdValue}, and my academic session is ${sessionValue}.
+
+Due to ${reasonValue}, I was unable to continue my academic activities and had to discontinue my studies. I am now willing to resume my studies and continue my academic journey at the university.
+
+I, therefore, kindly request you to consider my circumstances and grant me permission for readmission in accordance with the university rules.
+
+Yours faithfully,
+
+${studentName}
+Student ID: ${studentIdValue}
+Department: ${departmentValue}
+Faculty: ${facultyValue}
+Session: ${sessionValue}
+Date: ${new Date().toLocaleDateString("en-GB")}`;
+}
+function defaultReadmissionGuardianStatement({
+  name = "",
+  studentId = "",
+  session = "",
+  department = "",
+  faculty = "",
+  reason = "",
+  guardianPhone = "",
+} = {}) {
+  const valueOrPrompt = (value, prompt) => String(value || "").trim() || prompt;
+  const studentName = valueOrPrompt(name, "[Student Name]");
+  const studentIdValue = valueOrPrompt(studentId, "[Student ID]");
+  const sessionValue = valueOrPrompt(session, "[Session]");
+  const departmentValue = valueOrPrompt(department, "[Department Name]");
+  const facultyValue = valueOrPrompt(faculty, "[Faculty Name]");
+  const reasonValue = valueOrPrompt(reason, "[Reason for Discontinuation]");
+  const guardianMobile = valueOrPrompt(guardianPhone, "[Guardian Mobile Number]");
+
+  return `To
+The Dean
+${facultyValue}
+Hajee Mohammad Danesh Science and Technology University, Dinajpur.
+
+Subject: Guardian's Application in Support of Readmission.
+
+Respected Sir,
+
+With due respect, I would like to state that I am [Guardian Name], the [Relationship] of ${studentName}, a student of the Department of ${departmentValue} at your university. The student's Student ID is ${studentIdValue}, and academic session is ${sessionValue}.
+
+Due to ${reasonValue}, my ward was unable to continue their academic activities at the university. However, we are now willing to resume their studies and ensure that they continue their academic journey without further interruption.
+
+As the guardian, I fully support my ward's request for readmission. I assure you that I will provide the necessary guidance, financial support, and cooperation to help them continue their studies and fulfill their academic responsibilities.
+
+I, therefore, kindly request you to consider the circumstances and grant my ward permission for readmission in accordance with the university rules.
+
+Yours faithfully,
+
+[Guardian Name]
+Relationship: [Relationship]
+Mobile Number: ${guardianMobile}
+Student Name: ${studentName}
+Student ID: ${studentIdValue}
+Department: ${departmentValue}
+Faculty: ${facultyValue}
+Session: ${sessionValue}
+Date: ${new Date().toLocaleDateString("en-GB")}`;
+}
 function toUi(x, account) {
   const cancel =
     x.type === "CANCELLATION" || x.type === "Admission cancellation";
@@ -1695,8 +1782,26 @@ function Wizard({
               department: account.department,
               faculty: account.faculty,
             })
+          : defaultReadmissionStatement({
+              name: account.name,
+              studentId: account.student_id,
+              session: account.active_session,
+              department: account.department,
+              faculty: account.faculty,
+              reason,
+            }),
+      guardianText:
+        mode === "Re-admission"
+          ? defaultReadmissionGuardianStatement({
+              name: account.name,
+              studentId: account.student_id,
+              session: account.active_session,
+              department: account.department,
+              faculty: account.faculty,
+              reason,
+              guardianPhone: account.guardian_phone,
+            })
           : "",
-      guardianText: "",
     }),
     [files, SetFiles] = useState({});
   let fields = [
@@ -1828,8 +1933,32 @@ function Wizard({
                       ...previous,
                       applicationText:
                         x === "Admission cancellation"
-                          ? previous.applicationText ||
-                            defaultCancellationStatement(previous)
+                          ? mode === x
+                            ? previous.applicationText
+                            : defaultCancellationStatement(previous)
+                          : mode === x
+                            ? previous.applicationText
+                            : defaultReadmissionStatement({
+                              name: previous.name,
+                              studentId: previous.studentId,
+                              session: previous.session,
+                              department: previous.department,
+                              faculty: previous.faculty,
+                              reason: "Financial hardship",
+                            }),
+                      guardianText:
+                        x === "Re-admission"
+                          ? mode === x
+                            ? previous.guardianText
+                            : defaultReadmissionGuardianStatement({
+                              name: previous.name,
+                              studentId: previous.studentId,
+                              session: previous.session,
+                              department: previous.department,
+                              faculty: previous.faculty,
+                              reason: "Financial hardship",
+                              guardianPhone: account.guardian_phone,
+                            })
                           : "",
                     }));
                     setReason(
