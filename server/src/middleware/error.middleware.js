@@ -1,0 +1,3 @@
+import multer from 'multer';
+export function errorMiddleware(err,req,res,next){if(res.headersSent)return next(err);if(err instanceof multer.MulterError)return res.status(err.code==='LIMIT_FILE_SIZE'?413:400).json({error:err.code==='LIMIT_FILE_SIZE'?'File exceeds the 5 MB limit.':'File upload was rejected.'});if(err.message?.includes('Only PDF'))return res.status(415).json({error:err.message});console.error(err);if(err.name==='ZodError')return res.status(400).json({error:err.issues?.[0]?.message||'Invalid request.'});res.status(err.status||500).json({error:process.env.NODE_ENV==='production'?'Unexpected server error.':err.message||'Unexpected server error.'})}
+export function notFoundMiddleware(req,res){res.status(404).json({error:'API route not found.'})}

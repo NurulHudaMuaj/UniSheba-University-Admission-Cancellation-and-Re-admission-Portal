@@ -1,0 +1,11 @@
+node_modules/
+dist/
+work/
+outputs/
+UniSheba_Updated_Workflow.zip
+.env
+server/uploads/*
+!server/uploads/.gitkeep
+npm-debug.log*
+
+.env.rollback-uniservice

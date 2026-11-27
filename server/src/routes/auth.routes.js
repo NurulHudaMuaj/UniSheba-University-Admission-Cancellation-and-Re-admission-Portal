@@ -1,0 +1,10 @@
+import {Router} from 'express';
+import * as controller from '../controllers/auth.controller.js';
+import {authRequired,roles,rolesList,authLimit,upload} from './route-deps.js';
+const router=Router();
+router.post('/api/auth/register', authLimit, upload.single('photo'), controller.api_auth_register_3);
+router.post('/api/auth/login', authLimit, controller.api_auth_login_4);
+router.post('/api/auth/logout', authRequired, controller.api_auth_logout_5);
+router.get('/api/auth/me', authRequired, controller.api_auth_me_6);
+router.get('/api/auth/photo', authRequired, controller.api_auth_photo_7);
+export default router;
