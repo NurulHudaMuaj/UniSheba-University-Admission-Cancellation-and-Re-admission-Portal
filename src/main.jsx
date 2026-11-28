@@ -652,10 +652,9 @@ function App() {
           <div className="logo">U</div>
           <div className="brandname">
             uni<span>sheba</span>
-            <small>ONE-STOP STUDENT SERVICES</small>
           </div>
-          <button className="mobile-close" title="Hide navigation" aria-label="Hide navigation" onClick={() => U(false)}>
-            <X />
+          <button className="sidebar-toggle" title={menu ? "Hide navigation" : "Show navigation"} aria-label={menu ? "Hide navigation" : "Show navigation"} onClick={() => U(!menu)}>
+            <Menu />
           </button>
         </div>
         <div className="label">WORKSPACE</div>
@@ -714,7 +713,7 @@ function App() {
           </div>
         </div>
       </aside>
-      {menu && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => U(false)} />}
+      {menu && <div className="sidebar-backdrop" aria-hidden="true" />}
       <main className="main">
         <header className="topbar">
           <button className="hamb" title={menu ? "Hide navigation" : "Show navigation"} aria-label={menu ? "Hide navigation" : "Show navigation"} onClick={() => U(!menu)}>

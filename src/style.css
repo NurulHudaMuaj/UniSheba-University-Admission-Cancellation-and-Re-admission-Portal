@@ -184,6 +184,33 @@
   font: 700 32px Manrope, sans-serif;
 }
 
+.sidebar-toggle {
+  display: none;
+}
+
+.auth-brand .brandname small,
+.sidebar .brand > .brandname small {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    padding: 5px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #53675e;
+  }
+
+  .sidebar-toggle:hover {
+    background: #edf4f0;
+  }
+}
+
 .student-profile-hero-photo,
 .student-profile-hero-avatar {
   width: 112px;
