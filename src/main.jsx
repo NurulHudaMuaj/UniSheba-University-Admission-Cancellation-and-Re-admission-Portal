@@ -720,7 +720,9 @@ function App() {
             <Menu />
           </button>
           <div>
-            Student portal <ChevronRight size={14} />
+            {account.role === "STUDENT" && (
+              <>Student portal <ChevronRight size={14} /></>
+            )}
             <b>{active ? "Application details" : page}</b>
           </div>
           <div className="top-actions">
@@ -2109,12 +2111,10 @@ function Officer({ apps, role, open, notify }) {
       <Head
         eyebrow={`${role.toUpperCase()} WORKSPACE`}
         title="Officer dashboard"
-        sub="Review and process student applications assigned to your office."
       />
       <div className="section-title">
         <div>
           <h2>Your review queue</h2>
-          <p>Applications requiring your attention</p>
         </div>
 
       </div>
