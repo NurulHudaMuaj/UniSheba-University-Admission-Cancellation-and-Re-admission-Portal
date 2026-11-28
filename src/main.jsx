@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   Files,
   FilePlus2,
-  CircleHelp,
   Bell,
   Search,
   ChevronDown,
@@ -660,7 +659,6 @@ function App() {
           ["My applications", Files],
           ["New application", FilePlus2],
           ["My profile", UserRound],
-          ["Help & support", CircleHelp],
         ]
           .filter(
             ([n]) =>
@@ -696,14 +694,6 @@ function App() {
           </button>
         )}
         <div className="sidebar-bottom">
-          <div className="help-card">
-            <CircleHelp size={18} />
-            <div>
-              <b>Need a hand?</b>
-              <small>Our team is here to help.</small>
-              <a onClick={() => { S("Help & support"); if (window.innerWidth <= 680) U(false); }}>Visit help centre →</a>
-            </div>
-          </div>
           <div className="profile">
             <AccountPhoto account={account} imageClass="avatar avatar-photo" fallbackClass="avatar" />
             <div>
@@ -763,8 +753,6 @@ function App() {
             />
           ) : page === "My profile" && account.role === "STUDENT" ? (
             <StudentProfile account={account} />
-          ) : page === "Help & support" ? (
-            <Help />
           ) : page === "Scan slip" ? (
             <React.Suspense
               fallback={<div className="auth-loading">Loading scanner…</div>}
@@ -2436,46 +2424,6 @@ function Officer({ apps, role, open, notify }) {
             </span>
           </div>
         ))}
-      </div>
-    </>
-  );
-}
-function Help() {
-  return (
-    <>
-      <Head
-        eyebrow="WE’RE HERE TO HELP"
-        title="Help & support"
-        sub="Find answers and get help with your university applications."
-      />
-      <div className="help-grid">
-        <section className="panel">
-          <CircleHelp />
-          <h2>Frequently asked questions</h2>
-          <p>
-            <b>How long does an application take?</b>
-            <br />
-            Most requests are processed within 5–7 business days.
-          </p>
-          <p>
-            <b>Where do I pay the fee?</b>
-            <br />
-            Use the official bKash checkout. Application progress changes only after bKash verifies the payment.
-          </p>
-          <p>
-            <b>How do I collect my documents?</b>
-            <br />
-            Bring your final clearance slip to Academy, Room 308.
-          </p>
-        </section>
-        <section className="panel">
-          <UserRound />
-          <h2>Contact the support team</h2>
-          <p>Need help with an application or account? Our team can help.</p>
-          <a className="btn primary" href="mailto:help@uniclear.edu">
-            Email student support →
-          </a>
-        </section>
       </div>
     </>
   );
