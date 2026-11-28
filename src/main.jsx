@@ -1061,13 +1061,6 @@ function Applications({ apps, q, Q, open, newApp }) {
             </div>
           ))}
       </div>
-      <div className="tip">
-        <ShieldCheck />
-        <div>
-          <b>Every update is recorded</b>
-          <small>Application activity is captured in a secure timeline.</small>
-        </div>
-      </div>
     </>
   );
 }
@@ -1425,31 +1418,6 @@ function Detail({
               )}
             </section>
           )}
-        
-          <section className="panel timeline-panel">
-            <h2>Activity timeline</h2>
-            <p>A record of actions on this application.</p>
-            <div className="activity">
-              <CheckCircle2 />
-              <div>
-                <b>Application submitted</b>
-                <p>Your application was received and assigned for review.</p>
-                <small>{a.date} · 10:42 AM</small>
-              </div>
-            </div>
-            <div className="activity blue">
-              <Clock3 />
-              <div>
-                <b>
-                  {a.status === "Completed"
-                    ? "Application completed"
-                    : steps[a.step - 1] + " · In review"}
-                </b>
-                <p>Assigned to the relevant office for review.</p>
-                <small>Oct 21, 2026 · 09:15 AM</small>
-              </div>
-            </div>
-          </section>
         </div>
         <aside className="detail-right-column">
           {role === "Student" && <StudentPhotoCard a={a} />}
