@@ -21,7 +21,6 @@ import {
   Download,
   MoreHorizontal,
   SlidersHorizontal,
-  CalendarDays,
   ShieldCheck,
   Menu,
   X,
@@ -2289,20 +2288,13 @@ function Officer({ apps, role, open, notify }) {
         eyebrow={`${role.toUpperCase()} WORKSPACE`}
         title="Officer dashboard"
         sub="Review and process student applications assigned to your office."
-        action={
-          <button className="btn secondary">
-            <CalendarDays /> October 25, 2026
-          </button>
-        }
       />
       <div className="section-title">
         <div>
           <h2>Your review queue</h2>
           <p>Applications requiring your attention</p>
         </div>
-        <button className="btn secondary">
-          <SlidersHorizontal /> Filters
-        </button>
+
       </div>
       <div className="table">
         {apps.map((a) => (
