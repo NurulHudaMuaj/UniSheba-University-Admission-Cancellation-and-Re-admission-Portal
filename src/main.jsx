@@ -951,19 +951,6 @@ function Dashboard({ name, apps, open, newApp, view }) {
     </>
   );
 }
-function Stat({ icon: I, title, value, note, color }) {
-  return (
-    <div className="stat">
-      <div className={"stat-icon " + color}>
-        <I size={17} />
-        <span>All time</span>
-      </div>
-      <b className="stat-value">{value}</b>
-      <strong>{title}</strong>
-      <small>{note}</small>
-    </div>
-  );
-}
 function Card({ a, onClick }) {
   return (
     <article className="app-card" onClick={onClick}>
@@ -2308,29 +2295,6 @@ function Officer({ apps, role, open, notify }) {
           </button>
         }
       />
-      <div className="stats">
-        <Stat
-          icon={Clock3}
-          title="Awaiting review"
-          value={apps.length}
-          note="In your current queue"
-          color="amber"
-        />
-        <Stat
-          icon={CheckCircle2}
-          title="Completed today"
-          value="12"
-          note="Across your office"
-          color="green"
-        />
-        <Stat
-          icon={Files}
-          title="Average turnaround"
-          value="1.8d"
-          note="This month"
-          color="blue"
-        />
-      </div>
       <div className="section-title">
         <div>
           <h2>Your review queue</h2>

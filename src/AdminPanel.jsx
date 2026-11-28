@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { api } from "./api.js";
 import {
   Users,
-  BarChart3,
   Settings,
   Plus,
   RefreshCw,
@@ -205,31 +204,6 @@ export default function AdminPanel() {
         </button>
       </div>
       {msg && <div className="admin-message">{msg}</div>}
-      <div className="stats">
-        <div className="stat">
-          <div className="stat-icon blue">
-            <Users />
-          </div>
-          <b className="stat-value">{users.length}</b>
-          <strong>Registered users</strong>
-        </div>
-        <div className="stat">
-          <div className="stat-icon green">
-            <BarChart3 />
-          </div>
-          <b className="stat-value">
-            {report?.byStatus?.reduce((a, x) => a + Number(x.count), 0) || 0}
-          </b>
-          <strong>Applications</strong>
-        </div>
-        <div className="stat">
-          <div className="stat-icon amber">
-            <Settings />
-          </div>
-          <b className="stat-value">৳{fees.cancellation}</b>
-          <strong>Cancellation fee</strong>
-        </div>
-      </div>
       <div className="admin-grid">
         <section className="panel">
           <h2>
