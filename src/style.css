@@ -162,3 +162,62 @@
   .student-photo-image,.student-photo-fallback{max-width:none;height:210px}
   .shell.sidebar-collapsed .content{max-width:none}
 }
+
+.student-profile-card {
+  max-width: 900px;
+  margin-top: 0;
+  padding: 24px;
+}
+
+.student-profile-page-header {
+  max-width: 900px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 18px;
+}
+
+.student-profile-page-header h1 {
+  margin: 0;
+  color: #15352f;
+  font: 700 32px Manrope, sans-serif;
+}
+
+.student-profile-hero-photo,
+.student-profile-hero-avatar {
+  width: 112px;
+  height: 132px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid #e4ebe6;
+}
+
+.student-profile-hero-avatar {
+  display: grid;
+  place-items: center;
+  background: #e6f1e9;
+  color: #34744f;
+  font: 800 24px Manrope, sans-serif;
+}
+
+@media (max-width: 520px) {
+  .student-profile-card {
+    padding: 17px;
+  }
+
+  .student-profile-page-header {
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .student-profile-page-header h1 {
+    font-size: 26px;
+  }
+
+  .student-profile-hero-photo,
+  .student-profile-hero-avatar {
+    width: 88px;
+    height: 104px;
+  }
+}

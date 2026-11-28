@@ -811,26 +811,15 @@ function StudentProfile({ account }) {
   ];
   return (
     <>
-      <Head
-        eyebrow="STUDENT ACCOUNT"
-        title="My profile"
-        sub="Your registered student details."
-      />
+      <div className="student-profile-page-header">
+        <h1>Student Profile</h1>
+        <AccountPhoto
+          account={account}
+          imageClass="student-profile-hero-photo"
+          fallbackClass="student-profile-hero-avatar"
+        />
+      </div>
       <section className="panel student-profile-card">
-        <div className="student-profile-heading">
-          <AccountPhoto account={account} imageClass="student-profile-photo" fallbackClass="student-profile-avatar" />
-          <div>
-            <h2>Student Profile</h2>
-            <p>Account information and admission status</p>
-          </div>
-          <span
-            className={
-              "admission-status status-" + String(status).toLowerCase()
-            }
-          >
-            {status}
-          </span>
-        </div>
         <div className="student-profile-grid">
           {rows.map(([label, value]) => (
             <div className="student-profile-item" key={label}>
