@@ -925,38 +925,6 @@ function Dashboard({ name, apps, open, newApp, view }) {
       </div>
       <div className="section-title">
         <div>
-          <h2>At a glance</h2>
-          <p>Your application activity and next steps</p>
-        </div>
-        <button className="text-link" onClick={view}>
-          View all applications →
-        </button>
-      </div>
-      <div className="stats">
-        <Stat
-          icon={Files}
-          title="Total applications"
-          value={apps.length}
-          note="Across all request types"
-          color="blue"
-        />
-        <Stat
-          icon={Clock3}
-          title="In progress"
-          value={apps.filter((x) => x.status === "In progress").length}
-          note="Moving through review"
-          color="amber"
-        />
-        <Stat
-          icon={CheckCircle2}
-          title="Completed"
-          value={apps.filter((x) => x.status === "Completed").length}
-          note="Successfully processed"
-          color="green"
-        />
-      </div>
-      <div className="section-title">
-        <div>
           <h2>Recent applications</h2>
           <p>Stay on top of what needs your attention</p>
         </div>
