@@ -1,7 +1,22 @@
-import {query,usesSplitAccounts} from '../config/db.js';
+import {query} from '../config/db.js';
 import {sendNotice} from '../services/mail.service.js';
 export async function notify(userId,appId,message){await query('INSERT INTO notifications(user_id,application_id,message) VALUES(?,?,?)',[userId,appId,message]);const user=(await query('SELECT name,email FROM account_profiles WHERE id=?',[userId]))[0];if(user)await sendNotice(user.email,user.name,message)}
 export async function verifiedFullPayment(item){const payment=(await query("SELECT amount,transaction_ref,status FROM payments WHERE application_id=? AND status='VERIFIED' ORDER BY id DESC LIMIT 1",[item.id]))[0]||null;const saved=Number(item.fee_amount||0);const expected=saved>0?saved:Number(item.base_fee||3000)+Number(item.hall_fee||0)+Number(item.library_fee||0);return{payment,expected,matches:!!payment&&Math.abs(Number(payment.amount)-expected)<0.01}}
+export function normalizeFaculty(value) {
+  const compact = String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/^(faculty|department)\s+of\s+/, '')
+    .replace(/[^a-z0-9]/g, '');
+  if (['cse', 'computerscienceandengineering', 'computerscienceengineering'].includes(compact)) return 'cse';
+  return compact;
+}
+export function facultyMatches(expected, ...candidates) {
+  const target = normalizeFaculty(expected);
+  return !target || candidates.some(value => normalizeFaculty(value) === target);
+}
 export async function ownedApplication(req, appId) {
   const item = (await query('SELECT * FROM applications WHERE app_id=?', [appId]))[0];
   if (!item) return null;
@@ -10,8 +25,8 @@ export async function ownedApplication(req, appId) {
   if (req.user.role === 'DEAN') {
     const faculty = String((await query('SELECT faculty FROM account_profiles WHERE id=?', [req.user.sub]))[0]?.faculty || '').trim();
     if (faculty) {
-      const ownFaculty = String(item.faculty || '').trim() || String((await query('SELECT faculty FROM ' + (usesSplitAccounts ? 'student_details' : 'users') + ' WHERE id=?', [item.student_id]))[0]?.faculty || '').trim();
-      if (ownFaculty.toLowerCase() !== faculty.toLowerCase()) return null;
+      const studentFaculty = (await query("SELECT faculty FROM account_profiles WHERE id=? AND role='STUDENT'", [item.student_id]))[0]?.faculty;
+      if (!facultyMatches(faculty, item.faculty, studentFaculty)) return null;
     }
   }
   const access = await query(

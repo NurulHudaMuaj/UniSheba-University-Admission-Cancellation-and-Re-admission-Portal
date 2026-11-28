@@ -2,11 +2,12 @@ import {
   pool,query,audit,bcrypt,z,crypto,path,PDFDocument,QRCode,issueToken,setSession,
   workflows,docsByReason,returnedDocs,cancellationReasons,readmissionReasons,sendNotice,
   uploadDir,upload,authLimit,rolesList,respondError,schema,notify,ownedApplication,
-  verifiedFullPayment,createSteps,setStep,status,statusFor,advanceWorkflow,usesSplitAccounts,
+  verifiedFullPayment,createSteps,setStep,status,statusFor,advanceWorkflow,usesSplitAccounts,facultyMatches,
 } from '../../utils/controller-context.js';
 
 export const api_officer_queue_15=async(req,res)=>{
  const params=[req.user.role];
+ let deanFaculty='';
  const where=[
   'ws.role_required=?',
   "ws.status IN ('PENDING','IN_PROGRESS')",
@@ -15,11 +16,11 @@ export const api_officer_queue_15=async(req,res)=>{
  ];
  if(req.user.role==='ACCOUNTS')where.push("(a.fee_waived=1 OR EXISTS(SELECT 1 FROM payments p WHERE p.application_id=a.id AND p.status='PENDING'))");
  if(req.user.role==='DEAN'){
-  const faculty=String((await query('SELECT faculty FROM account_profiles WHERE id=?',[req.user.sub]))[0]?.faculty||'').trim();
-  if(faculty){where.push("LOWER(COALESCE(NULLIF(TRIM(a.faculty),''),NULLIF(TRIM(u.faculty),''),''))=LOWER(TRIM(?))");params.push(faculty)}
+  deanFaculty=String((await query('SELECT faculty FROM account_profiles WHERE id=?',[req.user.sub]))[0]?.faculty||'').trim();
  }
- const rows=await query(`SELECT a.app_id,a.type,a.reason,a.status,a.current_step,a.created_at,u.name student_name,u.roll_no,ws.step_key,ws.title step_title FROM workflow_steps ws JOIN applications a ON a.id=ws.application_id JOIN account_profiles u ON u.id=a.student_id WHERE ${where.join(' AND ')} ORDER BY a.created_at`,params);
- res.json({queue:rows});
+ const rows=await query(`SELECT a.app_id,a.type,a.reason,a.status,a.current_step,a.created_at,a.faculty application_faculty,u.faculty student_faculty,u.name student_name,u.roll_no,ws.step_key,ws.title step_title FROM workflow_steps ws JOIN applications a ON a.id=ws.application_id JOIN account_profiles u ON u.id=a.student_id WHERE ${where.join(' AND ')} ORDER BY a.created_at`,params);
+ const queue=rows.filter(row=>req.user.role!=='DEAN'||!deanFaculty||facultyMatches(deanFaculty,row.application_faculty,row.student_faculty)).map(({application_faculty,student_faculty,...row})=>row);
+ res.json({queue});
 };
 export const api_officer_applications_appid_steps_stepkey_approve_16 = async (req, res) => {
   try {
