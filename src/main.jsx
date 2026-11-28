@@ -753,7 +753,6 @@ function App() {
               reason={reason}
               setReason={N}
               existingApplication={resubmissionApplication}
-              cancel={() => { setResubmissionApplication(null); S("My profile"); }}
               submit={save}
             />
           ) : page === "My profile" && account.role === "STUDENT" ? (
@@ -873,9 +872,9 @@ function Head({ eyebrow, title, sub, action }) {
   return (
     <div className="page-head">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>
-        <p>{sub}</p>
+        {sub && <p>{sub}</p>}
       </div>
       {action}
     </div>
@@ -1598,7 +1597,6 @@ function Wizard({
   setMode,
   reason,
   setReason,
-  cancel,
   submit,
 }) {
   const [windowState, setWindowState] = useState(null),
@@ -1768,14 +1766,7 @@ function Wizard({
   }
   return (
     <>
-      <button className="back" onClick={cancel}>
-        ← Back to overview
-      </button>
-      <Head
-        eyebrow="GET STARTED"
-        title="Start an application"
-        sub="Tell us what you need. We’ll guide you through each step."
-      />
+      <Head title="Start an application" />
       <div className="wizard-grid">
         <section className="panel wizard">
           <div className="wizard-head">
@@ -1790,9 +1781,7 @@ function Wizard({
                   ][stage - 1]
                 }
               </h2>
-              <p>Step {stage} of 4 · Your progress is saved as you go</p>
             </div>
-            <b>STEP 0{stage} / 04</b>
           </div>
           <div className="bar">
             <i style={{ width: stage * 25 + "%" }} />
@@ -1866,27 +1855,6 @@ function Wizard({
                   <i />
                 </button>
               ))}
-              <div className="window">
-                <Clock3 />
-                <span>
-                  <b>
-                    {windowState === null
-                      ? "Checking re-admission window…"
-                      : windowState.isOpen
-                        ? "Re-admission window is open"
-                        : "Re-admission applications are closed"}
-                  </b>
-                  <small>
-                    {windowState === null
-                      ? "Checking configured dates…"
-                      : windowState.window?.start || windowState.window?.end
-                        ? `Configured: ${windowState.window.start || "open"} to ${windowState.window.end || "open"}`
-                        : windowState.isOpen
-                          ? "No date restrictions are configured."
-                          : "Contact the administrator to open applications."}
-                  </small>
-                </span>
-              </div>
             </div>
           )}
           {stage === 2 && (
@@ -2092,13 +2060,15 @@ function Wizard({
               </small>
             </div>
           )}
-          <div className="wizard-footer">
-            <button
-              className="btn secondary"
-              onClick={() => (stage === 1 ? cancel() : setStage(stage - 1))}
-            >
-              {stage === 1 ? "Save as draft" : "Back"}
-            </button>
+          <div className="wizard-footer" style={stage === 1 ? { justifyContent: "flex-end" } : undefined}>
+            {stage > 1 && (
+              <button
+                className="btn secondary"
+                onClick={() => setStage(stage - 1)}
+              >
+                Back
+              </button>
+            )}
             <button className="btn primary" onClick={go}>
               {stage === 4 ? (
                 existingApplication
@@ -2140,14 +2110,6 @@ function Wizard({
               </span>
             </div>
           ))}
-          <div className="side-help">
-            <ShieldCheck />
-            <b>Secure by design</b>
-            <p>
-              Your data is only shared with the officers processing your
-              request.
-            </p>
-          </div>
         </aside>
       </div>
     </>
