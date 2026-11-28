@@ -3,7 +3,6 @@ import AdminPanel from "./AdminPanel.jsx";
 import ClearanceCard from "./ClearanceCard.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 import Verify from "./Verify.jsx";
-const AcademyScan = React.lazy(() => import("./AcademyScan.jsx"));
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -26,7 +25,6 @@ import {
   CheckCircle2,
   AlertCircle,
   QrCode,
-  ScanLine,
   UserRound,
   ChevronRight,
   LogOut,
@@ -688,15 +686,6 @@ function App() {
               )}
             </button>
           ))}
-        {account.role === "ACADEMY" && (
-          <button
-            className={"nav " + (page === "Scan slip" ? "selected" : "")}
-            onClick={() => { S("Scan slip"); if (window.innerWidth <= 680) U(false); }}
-          >
-            <ScanLine size={18} />
-            Scan clearance slip
-          </button>
-        )}
         <div className="sidebar-bottom">
           <div className="profile">
             <AccountPhoto account={account} imageClass="avatar avatar-photo" fallbackClass="avatar" />
@@ -758,12 +747,6 @@ function App() {
             />
           ) : page === "My profile" && account.role === "STUDENT" ? (
             <StudentProfile account={account} />
-          ) : page === "Scan slip" ? (
-            <React.Suspense
-              fallback={<div className="auth-loading">Loading scanner…</div>}
-            >
-              <AcademyScan />
-            </React.Suspense>
           ) : page === "My applications" ? (
             <Applications
               apps={apps}
@@ -1198,7 +1181,7 @@ function Detail({
           {role === "Academy Officer" && a.currentStepKey === "ACADEMY" && (
             <section className="panel">
               <h2>Academic Section document collection</h2>
-              {(a.checklist || []).map((item) => (
+              {(a.checklist || []).filter((item) => item.item_name !== "Submitted photographs").map((item) => (
                 <label className="checkrow" key={item.id}>
                   <input
                     type="checkbox"
@@ -1208,11 +1191,10 @@ function Detail({
                   {item.item_name}
                 </label>
               ))}
-              <p>Confirm that the student has physically collected all required documents from the Academic Section. This records your account and the confirmation time, then forwards the existing cancellation workflow to IT Cell.</p>
               {a.type !== "Admission cancellation" && <a className="btn secondary full" href={"/api/applications/" + encodeURIComponent(a.id) + "/application.pdf"}><Download size={14} /> Download official application PDF</a>}
               <button
                 className="btn primary full"
-                disabled={(a.checklist || []).some((x) => !x.returned)}
+                disabled={(a.checklist || []).some((x) => x.item_name !== "Submitted photographs" && !x.returned)}
                 onClick={() => onUpdate(a, "Completed", 8, "Physical documents handed over")}
               >
                 Confirm Documents Collected & forward to IT Cell

@@ -16,7 +16,6 @@ All authenticated routes accept the HttpOnly `uniclear_session` cookie. The API 
 | PATCH | `/api/officer/applications/:appId/steps/:stepKey/approve` | Assigned office | Approve current workflow step |
 | PATCH | `/api/officer/applications/:appId/steps/:stepKey/reject` | Assigned office | Reject with required remark |
 | POST | `/api/officer/payments/:appId/verify` | Accounts | Verify/reject manual receipt |
-| GET | `/api/academy/slip/:token` | Academy | Full QR/slip verification |
 | PATCH | `/api/academy/applications/:appId/documents` | Academy | Mark an original document returned |
 | POST | `/api/academy/applications/:appId/complete` | Academy | Mark slip used and application complete |
 | GET | `/api/verify/:token` | Public | Limited QR validity check |

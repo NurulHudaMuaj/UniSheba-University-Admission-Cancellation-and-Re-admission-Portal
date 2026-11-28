@@ -5,7 +5,6 @@ import {
   createSteps,setStep,status,statusFor,advanceWorkflow
 } from '../utils/controller-context.js';
 
-export const api_academy_slip_token_20=async(req,res)=>{const row=(await query('SELECT s.status slip_status,s.issued_at,a.app_id,a.status,a.reason,u.name,u.roll_no,u.active_session,u.faculty,u.department,r.serial_no FROM clearance_slips s JOIN applications a ON a.id=s.application_id JOIN account_profiles u ON u.id=a.student_id LEFT JOIN register_entries r ON r.application_id=a.id WHERE s.verify_token=? OR s.verify_code=?',[req.params.token,req.params.token]))[0];if(!row)return res.status(404).json({error:'Slip token is invalid.'});const items=await query('SELECT id,item_name,returned FROM document_checklist WHERE application_id=(SELECT application_id FROM clearance_slips WHERE verify_token=? OR verify_code=?)',[req.params.token,req.params.token]);const steps=await query('SELECT step_key,title,status,acted_at,remark FROM workflow_steps WHERE application_id=(SELECT application_id FROM clearance_slips WHERE verify_token=? OR verify_code=?) ORDER BY position_no,id',[req.params.token,req.params.token]);res.json({slip:row,checklist:items,steps})};
 export const api_academy_applications_appid_documents_21=async(req,res)=>{const item=await ownedApplication(req,req.params.appId);if(!item||item.current_step!=='ACADEMY')return res.status(404).json({error:'Academy application not found.'});const id=Number(req.body?.itemId);const r=await query('UPDATE document_checklist SET returned=?,returned_at=IF(?,NOW(),NULL),returned_by=IF(?,?,NULL) WHERE id=? AND application_id=?',[!!req.body?.returned,!!req.body?.returned,!!req.body?.returned,req.user.sub,id,item.id]);if(!r.affectedRows)return res.status(404).json({error:'Checklist item not found.'});await audit({userId:req.user.sub,applicationId:item.id,action:'DOCUMENT_RETURN_CHECKLIST',newStatus:req.body.returned?'RETURNED':'NOT_RETURNED',ip:req.ip});res.json({ok:true})};
 export const api_academy_applications_appid_complete_22=async(req,res)=>{
  try{
@@ -18,7 +17,7 @@ export const api_academy_applications_appid_complete_22=async(req,res)=>{
    const [lockedApps]=await c.execute('SELECT current_step,status,documents_handed_over_at FROM applications WHERE id=? FOR UPDATE',[item.id]);
    const lockedApp=lockedApps[0];
    if(!lockedApp||lockedApp.current_step!=='ACADEMY'||lockedApp.documents_handed_over_at)throw Object.assign(new Error('This application has already been forwarded to IT Cell.'),{status:409});
-   const [missingRows]=await c.execute('SELECT COUNT(*) count FROM document_checklist WHERE application_id=? AND returned=0',[item.id]);
+   const [missingRows]=await c.execute("SELECT COUNT(*) count FROM document_checklist WHERE application_id=? AND returned=0 AND item_name<>'Submitted photographs'",[item.id]);
    if(Number(missingRows[0].count))throw Object.assign(new Error('Mark all physical documents as handed over before forwarding.'),{status:409});
    const [payments]=await c.execute("SELECT id FROM payments WHERE application_id=? AND status='VERIFIED' LIMIT 1",[item.id]);
    if(!payments.length)throw Object.assign(new Error('Verified cancellation payment is required.'),{status:409});
