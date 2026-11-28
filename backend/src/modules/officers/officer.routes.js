@@ -1,0 +1,11 @@
+import {Router} from 'express';
+import * as controller from './officer.controller.js';
+import {authRequired,roles,rolesList,authLimit,upload} from '../../routes/route-deps.js';
+const router=Router();
+router.get('/api/officer/queue', authRequired, roles(...rolesList.filter(x=>x!=='STUDENT'&&x!=='SUPER_ADMIN')), controller.api_officer_queue_15);
+router.patch('/api/officer/applications/:appId/steps/:stepKey/approve', authRequired, roles(...rolesList.filter(x=>x!=='STUDENT'&&x!=='SUPER_ADMIN'&&x!=='ACCOUNTS'&&x!=='ACADEMY')), controller.api_officer_applications_appid_steps_stepkey_approve_16);
+router.patch('/api/officer/applications/:appId/steps/:stepKey/reject', authRequired, roles(...rolesList.filter(x=>!['STUDENT','SUPER_ADMIN','ACCOUNTS','ACADEMY'].includes(x))), controller.api_officer_applications_appid_steps_stepkey_reject_17);
+router.get('/api/officer/payments/:appId/receipt', authRequired, roles('ACCOUNTS'), controller.api_officer_payments_appid_receipt_18);
+router.post('/api/officer/payments/:appId/verify', authRequired, roles('ACCOUNTS'), controller.api_officer_payments_appid_verify_19);
+router.post('/api/it-cell/tasks/:appId/complete', authRequired, roles('IT_CELL'), controller.api_officer_it_tasks_appid_complete_41);
+export default router;

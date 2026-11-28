@@ -1,0 +1,13 @@
+import {Router} from 'express';
+import authRoutes from '../modules/authentication/auth.routes.js';
+import applicationRoutes from '../modules/applications/application.routes.js';
+import officerRoutes from '../modules/officers/officer.routes.js';
+import academyRoutes from '../modules/academy/academy.routes.js';
+import adminRoutes from '../modules/admin/admin.routes.js';
+const router=Router();
+router.use(authRoutes);
+router.use(applicationRoutes);
+router.use(officerRoutes);
+router.use(academyRoutes);
+router.use(adminRoutes);
+export default router;

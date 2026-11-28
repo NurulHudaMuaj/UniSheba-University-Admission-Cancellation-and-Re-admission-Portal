@@ -1,0 +1,7 @@
+import {Router} from 'express';
+import * as controller from './academy.controller.js';
+import {authRequired,roles,rolesList,authLimit,upload} from '../../routes/route-deps.js';
+const router=Router();
+router.patch('/api/academy/applications/:appId/documents', authRequired, roles('ACADEMY'), controller.api_academy_applications_appid_documents_21);
+router.post('/api/academy/applications/:appId/complete', authRequired, roles('ACADEMY'), controller.api_academy_applications_appid_complete_22);
+export default router;

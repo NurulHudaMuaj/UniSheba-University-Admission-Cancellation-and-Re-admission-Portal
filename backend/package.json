@@ -1,0 +1,32 @@
+{
+  "name": "@uniseba/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:server": "node --env-file=../.env --watch src/server.js",
+    "start:server": "node --env-file=../.env src/server.js",
+    "seed:admin": "node --env-file=../.env src/seedAdmin.js",
+    "reset:password": "node --env-file=../.env src/resetPassword.js",
+    "seed:officers": "node --env-file=../.env src/seedAllOfficers.js",
+    "migrate:student-uuids": "node --env-file=../.env src/migrateStudentUuids.js",
+    "db:create-uniseba": "node --env-file=../.env src/createUnisebaDatabase.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.1",
+    "multer": "^2.0.2",
+    "mysql2": "^3.14.3",
+    "nodemailer": "^10.2.1",
+    "pdfkit": "^0.17.2",
+    "qrcode": "^1.5.4",
+    "zod": "^4.1.12"
+  }
+}
