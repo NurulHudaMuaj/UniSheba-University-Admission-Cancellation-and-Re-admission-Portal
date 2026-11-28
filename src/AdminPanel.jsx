@@ -17,7 +17,6 @@ const roles = [
   "LIBRARY",
   "IT_CELL",
   "REGISTRAR",
-  "DEPUTY_REGISTRAR",
   "ACADEMY",
 ];
 export default function AdminPanel() {
