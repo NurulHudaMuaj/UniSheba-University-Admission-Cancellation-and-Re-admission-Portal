@@ -29,7 +29,6 @@ import {
   ScanLine,
   UserRound,
   ChevronRight,
-  Sparkles,
   LogOut,
 } from "lucide-react";
 import "./style.css";
@@ -285,7 +284,10 @@ function App() {
   };
   useEffect(() => {
     api("/api/auth/me")
-      .then((x) => setAccount(x.user))
+      .then((x) => {
+        setAccount(x.user);
+        S(x.user.role === "STUDENT" ? "My profile" : "Overview");
+      })
       .catch(() => setAccount(null))
       .finally(() => C(false));
   }, []);
@@ -628,7 +630,14 @@ function App() {
       />
     );
   if (checking) return <div className="auth-loading">Loading UniSheba…</div>;
-  if (!account) return <AuthScreen onAuth={(u) => setAccount(u)} />;
+  if (!account) return (
+    <AuthScreen
+      onAuth={(u) => {
+        setAccount(u);
+        S(u.role === "STUDENT" ? "My profile" : "Overview");
+      }}
+    />
+  );
   const initials = (account.name || "Student")
       .split(" ")
       .map((x) => x[0])
@@ -744,7 +753,7 @@ function App() {
               reason={reason}
               setReason={N}
               existingApplication={resubmissionApplication}
-              cancel={() => { setResubmissionApplication(null); S("Overview"); }}
+              cancel={() => { setResubmissionApplication(null); S("My profile"); }}
               submit={save}
             />
           ) : page === "My profile" && account.role === "STUDENT" ? (
@@ -764,17 +773,7 @@ function App() {
           ) : account.role === "SUPER_ADMIN" ? (
             <AdminPanel />
           ) : account.role === "STUDENT" ? (
-            <Dashboard
-              name={account.name}
-              apps={apps}
-              open={openApp}
-              newApp={() => {
-                setResubmissionApplication(null);
-                S("New application");
-                G(1);
-              }}
-              view={() => S("My applications")}
-            />
+            <StudentProfile account={account} />
           ) : (
             <Officer apps={apps} role={role} open={openApp} notify={notify} />
           )}
@@ -880,98 +879,6 @@ function Head({ eyebrow, title, sub, action }) {
       </div>
       {action}
     </div>
-  );
-}
-function Dashboard({ name, apps, open, newApp, view }) {
-  return (
-    <>
-      <Head
-        eyebrow="SUNDAY, OCTOBER 25, 2026"
-        title={
-          <>
-            Good morning, {name?.split(" ")[0] || "Student"}{" "}
-            <span className="wave">✳</span>
-          </>
-        }
-        sub="Here’s an overview of your university applications."
-        action={
-          <button className="btn primary" onClick={newApp}>
-            <FilePlus2 size={16} /> New application
-          </button>
-        }
-      />
-      <div className="welcome">
-        <Sparkles />
-        <div>
-          <b>Your university journey, made simpler.</b>
-          <p>
-            Submit requests, follow each approval, and keep your documents
-            moving—all in one place.
-          </p>
-        </div>
-        <button onClick={view}>
-          Explore applications <ArrowRight size={15} />
-        </button>
-      </div>
-      <div className="section-title">
-        <div>
-          <h2>Recent applications</h2>
-          <p>Stay on top of what needs your attention</p>
-        </div>
-        <button className="text-link" onClick={view}>
-          See all →
-        </button>
-      </div>
-      <div className="cards">
-        {apps.slice(0, 2).map((a) => (
-          <Card key={a.id} a={a} onClick={() => open(a)} />
-        ))}
-      </div>
-      <div className="tip">
-        <ShieldCheck />
-        <div>
-          <b>Your information stays protected</b>
-          <small>
-            Documents are encrypted and only shared with the officers
-            responsible for your application.
-          </small>
-        </div>
-        <button onClick={view}>Learn more ↗</button>
-      </div>
-    </>
-  );
-}
-function Card({ a, onClick }) {
-  return (
-    <article className="app-card" onClick={onClick}>
-      <div className="card-top">
-        <div className="type-icon">
-          <FileText />
-        </div>
-        <span
-          className={
-            "pill " + (a.status === "Action required" ? "action" : "progress")
-          }
-        >
-          {a.status}
-        </span>
-        <MoreHorizontal />
-      </div>
-      <b>{a.type}</b>
-      <small>{a.id}</small>
-      <div className="bar">
-        <i
-          style={{
-            width: (a.step / (a.type === "Re-admission" ? 5 : 7)) * 100 + "%",
-          }}
-        />
-      </div>
-      <div className="card-foot">
-        Step {a.step} of {a.type === "Re-admission" ? 5 : 7}
-        <span>Submitted {a.date}</span>
-        <a>View details →</a>
-      </div>
-    </article>
   );
 }
 function Applications({ apps, name, open }) {
