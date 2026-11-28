@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 const roles = [
   "DEAN",
-  "ACCOUNTS",
   "HALL",
   "LIBRARY",
   "IT_CELL",

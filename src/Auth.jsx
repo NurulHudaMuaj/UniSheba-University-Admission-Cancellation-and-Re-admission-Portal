@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import {ArrowRight,Eye,EyeOff,ShieldCheck,AlertCircle,ChevronDown} from 'lucide-react';
 import './style.css';
 import {api} from './api.js';
-const demoRoles=[['Student','student@uniservice.edu'],['Dean','dean@uniservice.edu'],['Accounts','accounts@uniservice.edu'],['Hall','hall@uniservice.edu'],['Library','library@uniservice.edu'],['IT Cell','it@uniservice.edu'],['Registrar','registrar@uniservice.edu'],['Academy','academy@uniservice.edu'],['Super Admin','admin@uniservice.edu']];
+const demoRoles=[['Student','student@uniservice.edu'],['Dean','dean@uniservice.edu'],['Hall','hall@uniservice.edu'],['Library','library@uniservice.edu'],['IT Cell','it@uniservice.edu'],['Registrar','registrar@uniservice.edu'],['Academy','academy@uniservice.edu'],['Super Admin','admin@uniservice.edu']];
 export default function AuthScreen({onAuth}){
  const [view,V]=useState('login'),[remember,Remember]=useState(true),[show,P]=useState(false),[error,E]=useState(''),[busy,B]=useState(false),[f,F]=useState({name:'',studentId:'',email:'',mobile:'',fatherName:'',motherName:'',guardianPhone:'',faculty:'',department:'',session:'',hall:'',photo:null,password:'',confirm:''});
  const put=(key,value)=>F(x=>({...x,[key]:value}));
