@@ -350,9 +350,7 @@ export default function AuthScreen({ onAuth }) {
       <div className="auth-wrap">
         <section className="auth-card">
           {view === "signup" && <div className="auth-intro">
-            <div className="eyebrow">UNIVERSITY SERVICES, MADE SIMPLE</div>
             <h1>Create your account</h1>
-            <p>Register as a student to apply for university services.</p>
           </div>}
           <div className="auth-tabs">
             <button
@@ -616,10 +614,6 @@ export default function AuthScreen({ onAuth }) {
             </details>
           )}
           {notice && <div className="auth-success" role="status">{notice}</div>}
-          {view === "signup" && <div className="auth-privacy">
-            <ShieldCheck size={15} /> Password hashes and account sessions are
-            handled by the UniSheba server.
-          </div>}
         </section>
       </div>
       <footer className="auth-footer">
