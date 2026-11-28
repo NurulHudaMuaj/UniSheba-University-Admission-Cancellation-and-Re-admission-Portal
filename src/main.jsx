@@ -11,7 +11,6 @@ import {
   Files,
   FilePlus2,
   Bell,
-  Search,
   ChevronDown,
   ArrowRight,
   Check,
@@ -20,7 +19,6 @@ import {
   FileText,
   Download,
   MoreHorizontal,
-  SlidersHorizontal,
   ShieldCheck,
   Menu,
   X,
@@ -277,7 +275,6 @@ function App() {
     [active, A] = useState(null),
     [resubmissionApplication, setResubmissionApplication] = useState(null),
     [toast, T] = useState(""),
-    [query, Q] = useState(""),
     [stage, G] = useState(1),
     [mode, M] = useState("Admission cancellation"),
     [reason, N] = useState("Personal circumstances"),
@@ -659,10 +656,10 @@ function App() {
           ["New application", FilePlus2],
           ["My profile", UserRound],
         ]
-          .filter(
-            ([n]) =>
-              account.role === "STUDENT" ||
-              !["My applications", "New application", "My profile"].includes(n),
+          .filter(([n]) =>
+            account.role === "STUDENT"
+              ? n !== "Overview"
+              : !["My applications", "New application", "My profile"].includes(n),
           )
           .map(([n, I]) => (
             <button
@@ -761,14 +758,8 @@ function App() {
           ) : page === "My applications" ? (
             <Applications
               apps={apps}
-              q={query}
-              Q={Q}
+              name={account.name}
               open={openApp}
-              newApp={() => {
-                setResubmissionApplication(null);
-                S("New application");
-                G(1);
-              }}
             />
           ) : account.role === "SUPER_ADMIN" ? (
             <AdminPanel />
@@ -983,35 +974,13 @@ function Card({ a, onClick }) {
     </article>
   );
 }
-function Applications({ apps, q, Q, open, newApp }) {
+function Applications({ apps, name, open }) {
   return (
     <>
       <Head
-        eyebrow="YOUR WORKSPACE"
+        eyebrow={`Welcome, ${name || "Student"}`}
         title="My applications"
-        sub="Track requests, manage documents, and see every update in one place."
-        action={
-          <button className="btn primary" onClick={newApp}>
-            <FilePlus2 size={16} /> New application
-          </button>
-        }
       />
-      <div className="toolbar">
-        <div className="search">
-          <Search />
-          <input
-            placeholder="Search by ID or application type"
-            value={q}
-            onChange={(e) => Q(e.target.value)}
-          />
-        </div>
-        <button className="btn secondary">
-          <SlidersHorizontal /> Filters
-        </button>
-        <button className="btn secondary">
-          <Download /> Export
-        </button>
-      </div>
       <div className="table">
         <div className="thead">
           <span>APPLICATION</span>
@@ -1019,11 +988,7 @@ function Applications({ apps, q, Q, open, newApp }) {
           <span>STATUS</span>
           <span>PROGRESS</span>
         </div>
-        {apps
-          .filter((a) =>
-            (a.id + a.type).toLowerCase().includes(q.toLowerCase()),
-          )
-          .map((a) => (
+        {apps.map((a) => (
             <div className="tr" onClick={() => open(a)}>
               <div className="table-app">
                 <FileText />
