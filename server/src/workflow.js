@@ -25,7 +25,7 @@ export const readmissionReasons = [
   "Exam participated but incomplete / failed",
 ];
 export const docsByReason = {
-  "Financial hardship": ["Certified financial hardship certificate"],
+  "Financial hardship": [],
   "Own illness": ["Medical certificate", "Prescription"],
   "Exam participated but incomplete / failed": [
     "Exam admit card",

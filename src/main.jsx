@@ -1651,10 +1651,14 @@ function Wizard({
     email: "Email address",
   };
   const reasonDocuments = reason === "Financial hardship"
-    ? ["Certified financial hardship certificate"]
+    ? []
     : reason === "Own illness"
       ? ["Medical certificate", "Prescription"]
       : ["Exam admit card", "Controller of Examinations failure letter"];
+  const optionalDocumentFields =
+    mode === "Re-admission" && reason === "Financial hardship"
+      ? ["Certified financial hardship certificate"]
+      : [];
   const documentFields = mode === "Admission cancellation"
     ? ["Acknowledgement slip"]
     : ["Acknowledgement slip", ...reasonDocuments];
@@ -1932,7 +1936,9 @@ function Wizard({
                 <span>
                   <b>Documents for {reason}</b>
                   <small>
-                    {mode === "Re-admission"
+                    {optionalDocumentFields.length
+                      ? "Acknowledgement slip is required. The certified financial hardship certificate is optional."
+                      : mode === "Re-admission"
                       ? "Acknowledgement slip and required reason-specific documents"
                       : "Acknowledgement slip is required."}
                   </small>
@@ -1949,7 +1955,8 @@ function Wizard({
                   </div>
                 ) : <LivePhotoCapture photos={facePhotos} onChange={setFacePhotos} />
               )}
-              {documentFields.map((x) => {
+              {[...documentFields, ...optionalDocumentFields].map((x) => {
+                const isOptional = optionalDocumentFields.includes(x);
                 const retainedFile = (existingApplication?.documents || []).find(
                   (document) => document.category === x,
                 );
@@ -1961,6 +1968,8 @@ function Wizard({
                       <small>
                         {retainedFile
                           ? `Already submitted: ${retainedFile.original_name}`
+                          : isOptional
+                            ? "Optional · PDF, JPG or PNG · Max 5 MB"
                           : "PDF, JPG or PNG · Max 5 MB"}
                       </small>
                     </span>
