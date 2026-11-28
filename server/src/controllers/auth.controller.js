@@ -1,4 +1,4 @@
-import {pool,query,audit,createAccountIdentity,usesSplitAccounts,bcrypt,z,issueToken,setSession,respondError,schema,uploadDir} from '../utils/controller-context.js';
+import {pool,query,audit,createAccountIdentity,usesSplitAccounts,bcrypt,z,crypto,issueToken,setSession,respondError,schema,uploadDir,sendPasswordResetCode,isMailConfigured} from '../utils/controller-context.js';
 import {readFile,unlink} from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -38,3 +38,83 @@ export const api_auth_login_4=async(req,res)=>{
 export const api_auth_logout_5=async(req,res)=>{res.clearCookie('uniclear_session',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/'});await audit({userId:req.user.sub,action:'LOGOUT',ip:req.ip});res.json({ok:true})};
 export const api_auth_me_6=async(req,res)=>{const u=(await query('SELECT id,name,roll_no,student_id,email,created_at,phone,father_name,mother_name,guardian_phone,role,faculty,department,hall,active_session,student_uuid,photo_path,admission_status FROM account_profiles WHERE id=? AND is_active=1',[req.user.sub]))[0];if(!u||u.admission_status==='CANCELLED')return res.status(401).json({error:'Account is unavailable.'});res.json({user:{...u,roll:u.roll_no}})};
 export const api_auth_photo_7=async(req,res)=>{const table=usesSplitAccounts?'student_details':'users';const row=(await query(`SELECT photo_path FROM ${table} WHERE id=? AND is_active=1`,[req.user.sub]))[0];if(!row?.photo_path)return res.status(404).json({error:'Student photo not found.'});res.sendFile(path.join(uploadDir,path.basename(row.photo_path)))};
+
+const resetCodeHash=(userId,code)=>crypto.createHmac('sha256',process.env.JWT_SECRET).update(`${userId}:${code}`).digest('hex');
+const resetRequestMessage='If a student account matches, a verification code has been sent to its registered email. The code expires in 10 minutes. If it does not arrive, contact the Super Admin.';
+
+export const api_auth_password_reset_request_8=async(req,res)=>{
+ try{
+  if(!isMailConfigured())return res.status(503).json({error:'Password reset email is not configured. Contact the Super Admin.'});
+  const {identifier}=schema({identifier:z.string().trim().min(1).max(190)}).parse(req.body);
+  const normalized=identifier.toLowerCase();
+  const user=(await query("SELECT id,name,email FROM account_profiles WHERE role='STUDENT' AND is_active=1 AND admission_status<>'CANCELLED' AND (LOWER(email)=? OR LOWER(student_id)=?) LIMIT 1",[normalized,normalized]))[0];
+  if(!user)return res.json({ok:true,message:resetRequestMessage});
+
+  const table=usesSplitAccounts?'student_details':'users';
+  const code=String(crypto.randomInt(0,1000000)).padStart(6,'0');
+  const codeHash=resetCodeHash(user.id,code);
+  const connection=await pool.getConnection();
+  try{
+   await connection.beginTransaction();
+   await connection.execute(`SELECT id FROM ${table} WHERE id=? AND is_active=1 FOR UPDATE`,[user.id]);
+   await connection.execute('UPDATE password_reset_codes SET used_at=NOW() WHERE user_id=? AND used_at IS NULL',[user.id]);
+   await connection.execute('DELETE FROM password_reset_codes WHERE expires_at<DATE_SUB(NOW(),INTERVAL 30 DAY) OR used_at<DATE_SUB(NOW(),INTERVAL 30 DAY)');
+   await connection.execute('INSERT INTO password_reset_codes(user_id,code_hash,expires_at) VALUES(?,?,DATE_ADD(NOW(),INTERVAL 10 MINUTE))',[user.id,codeHash]);
+   await connection.commit();
+  }catch(error){await connection.rollback().catch(()=>{});throw error}finally{connection.release()}
+
+  try{await sendPasswordResetCode(user.email,user.name,code)}catch(error){
+   console.error('[auth] Password reset email could not be sent:',error.message);
+   await query('UPDATE password_reset_codes SET used_at=NOW() WHERE user_id=? AND code_hash=? AND used_at IS NULL',[user.id,codeHash]).catch(()=>{});
+  }
+  res.json({ok:true,message:resetRequestMessage});
+ }catch(error){
+  if(error.name==='ZodError')return res.status(400).json({error:'Enter your Student ID or email.'});
+  respondError(res,error);
+ }
+};
+
+export const api_auth_password_reset_confirm_9=async(req,res)=>{
+ let connection;
+ try{
+  const {identifier,code,password}=schema({
+   identifier:z.string().trim().min(1).max(190),
+   code:z.string().regex(/^\d{6}$/,'Enter the 6-digit verification code.'),
+   password:z.string().trim().min(8).max(128),
+  }).parse(req.body);
+  const normalized=identifier.toLowerCase();
+  const user=(await query("SELECT id FROM account_profiles WHERE role='STUDENT' AND is_active=1 AND admission_status<>'CANCELLED' AND (LOWER(email)=? OR LOWER(student_id)=?) LIMIT 1",[normalized,normalized]))[0];
+  if(!user)return res.status(400).json({error:'The verification code is invalid or expired.'});
+
+  connection=await pool.getConnection();
+  await connection.beginTransaction();
+  const table=usesSplitAccounts?'student_details':'users';
+  const [accounts]=await connection.execute(`SELECT id FROM ${table} WHERE id=? AND is_active=1 FOR UPDATE`,[user.id]);
+  const [codes]=await connection.execute('SELECT id,code_hash,attempts,(expires_at>NOW()) AS is_valid FROM password_reset_codes WHERE user_id=? AND used_at IS NULL ORDER BY id DESC LIMIT 1 FOR UPDATE',[user.id]);
+  const reset=codes[0];
+  if(!accounts.length||!reset||Number(reset.is_valid)!==1||Number(reset.attempts)>=5){
+   if(reset)await connection.execute('UPDATE password_reset_codes SET used_at=NOW() WHERE id=?',[reset.id]);
+   await connection.commit();
+   return res.status(400).json({error:'The verification code is invalid or expired.'});
+  }
+  const expected=Buffer.from(resetCodeHash(user.id,code),'hex');
+  const actual=Buffer.from(reset.code_hash,'hex');
+  const matches=actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
+  if(!matches){
+   const attempts=Number(reset.attempts)+1;
+   await connection.execute('UPDATE password_reset_codes SET attempts=?,used_at=IF(?,NOW(),NULL) WHERE id=?',[attempts,attempts>=5,reset.id]);
+   await connection.commit();
+   return res.status(400).json({error:'The verification code is invalid or expired.'});
+  }
+  const passwordHash=await bcrypt.hash(password,12);
+  await connection.execute(`UPDATE ${table} SET password_hash=? WHERE id=?`,[passwordHash,user.id]);
+  await connection.execute('UPDATE password_reset_codes SET used_at=NOW() WHERE id=?',[reset.id]);
+  await connection.commit();
+  await audit({userId:user.id,action:'PASSWORD_RESET',newStatus:'COMPLETED',ip:req.ip});
+  res.json({ok:true,message:'Password reset successfully. Sign in with your new password.'});
+ }catch(error){
+  if(connection)await connection.rollback().catch(()=>{});
+  if(error.name==='ZodError')return res.status(400).json({error:error.issues[0]?.message||'Invalid password reset details.'});
+  respondError(res,error);
+ }finally{connection?.release()}
+};

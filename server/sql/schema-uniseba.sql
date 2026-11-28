@@ -284,3 +284,16 @@ SELECT a.id,a.user_name AS name,a.roll_no,NULL AS student_id,a.email,a.phone,NUL
        'ACTIVE' AS admission_status,NULL AS active_session,a.is_active,a.created_at,NULL AS student_uuid,
        NULL AS photo_path,'ADMIN' AS account_type
 FROM administration_details a;
+
+CREATE TABLE password_reset_codes (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  used_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_password_reset_user_active (user_id, used_at, created_at),
+  KEY idx_password_reset_expiry (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
